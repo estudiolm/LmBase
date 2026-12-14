@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ficha da Aula Experimental — LM Estúdio</title>
+<style>
+:root{--forest:#1A3328;--gold:#C9A96E;--gold-dark:#A8813F;--bg:#F9F7F4;--bg2:#F2EFE9;--t1:#111A14;--t2:#4A5E52;--t3:#8A9E92;--bd:rgba(26,51,40,.16);--err:#B83232}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--t1);font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.45}
+.w{max-width:560px;margin:0 auto;padding:22px 16px 60px}
+h1{font-family:Georgia,'Cormorant Garamond',serif;font-weight:500;font-size:28px;margin:6px 0 6px;color:var(--forest)}
+.sub{color:var(--t2);font-size:15px;margin:0 0 20px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--gold-dark);margin:0 0 12px}
+label{display:block;font-size:14px;font-weight:600;color:var(--t2);margin:12px 0 6px}
+label:first-of-type{margin-top:0}
+input[type=text],input[type=tel],input[type=date],textarea{width:100%;font:inherit;font-size:16px;padding:13px 14px;border:1.5px solid var(--bd);border-radius:12px;background:#fff;color:var(--t1);-webkit-appearance:none}
+textarea{min-height:84px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--forest)}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yn button,.chip{font:inherit;font-size:15px;font-weight:600;border:1.5px solid var(--bd);background:#fff;color:var(--t2);border-radius:12px;padding:13px 10px;cursor:pointer;min-height:48px}
+.yn button.on{background:var(--forest);border-color:var(--forest);color:#fff}
+.yn button.on.nao{background:#fff;border-color:var(--forest);color:var(--forest)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:10px 14px;min-height:44px;font-size:14.5px}
+.chip.on{background:var(--forest);border-color:var(--forest);color:#fff}
+.sec{display:none;margin-top:14px}
+.sec.show{display:block}
+.dor{background:var(--bg2);border-radius:12px;padding:12px 14px;margin-top:10px}
+.dor b{font-size:14.5px}
+.dor .n{float:right;font-size:22px;font-weight:700;color:var(--forest)}
+input[type=range]{width:100%;margin:12px 0 2px;accent-color:var(--forest);height:32px}
+.sc{display:flex;justify-content:space-between;font-size:11.5px;color:var(--t3)}
+.btn{width:100%;font:inherit;font-size:17px;font-weight:700;border:none;background:var(--forest);color:#fff;border-radius:14px;padding:16px;cursor:pointer;margin-top:6px}
+.btn:disabled{opacity:.6}
+.err{color:var(--err);font-size:14px;margin:8px 0;display:none}
+.ok{text-align:center;padding:50px 10px;display:none}
+.ok .c{width:70px;height:70px;border-radius:50%;background:#1A6B3A;color:#fff;font-size:38px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--t2);margin:6px 0 12px}
+.chk input{width:22px;height:22px;margin-top:1px;flex:0 0 auto;accent-color:var(--forest)}
+.brand{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-dark);font-weight:700}
+</style>
+</head>
+<body>
+<div class="w">
+<div id="form">
+  <div class="brand">LM Estúdio</div>
+  <h1>Ficha da aula experimental</h1>
+  <p class="sub">Leva 2 minutinhos. Essas informações ajudam a gente a preparar uma aula segura e feita para você.</p>
+
+  <div class="card">
+    <h2>Seus dados</h2>
+    <label for="nome">Nome completo *</label>
+    <input type="text" id="nome" autocomplete="name" autocapitalize="words">
+    <label for="tel">WhatsApp *</label>
+    <input type="tel" id="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000">
+    <label for="nasc">Data de nascimento</label>
+    <input type="date" id="nasc">
+    <label for="obj">Qual é o seu objetivo com o Pilates?</label>
+    <textarea id="obj" placeholder="Ex: aliviar dor nas costas, ganhar força, flexibilidade…"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>Dor</h2>
+    <label>Sente alguma dor hoje ou com frequência?</label>
+    <div class="yn" data-k="dor"><button type="button" data-v="1">Sim</button><button type="button" data-v="0" class="nao">Não</button></div>
+    <div class="sec" id="s_dor">
+      <label>Onde? (toque em todos os lugares que doem)</label>
+      <div class="chips" id="locais"></div>
+      <div id="notas"></div>
+      <label for="tempo">Há quanto tempo sente essa dor?</label>
+      <input type="text" id="tempo" placeholder="Ex: 3 meses">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Saúde</h2>
+    <label>Usa algum remédio de uso contínuo?</label>
+    <div class="yn" data-k="med"><button type="button" data-v="1">Sim</button><button type="button" data-v="0" class="nao">Não</button></div>
+    <div class="sec" id="s_med"><label for="medq">Quais?</label><input type="text" id="medq"></div>
+
+    <label style="margin-top:18px">Tem mobilidade reduzida ou alguma limitação de movimento?</label>
+    <div class="yn" data-k="mob"><button type="button" data-v="1">Sim</button><button type="button" data-v="0" class="nao">Não</button></div>
+    <div class="sec" id="s_mob"><label for="mobo">Qual limitação?</label><input type="text" id="mobo" placeholder="Ex: não consigo levantar do chão, dificuldade para agachar…"></div>
+
+    <label style="margin-top:18px">Marque se tiver:</label>
+    <div class="chips" id="cond"></div>
+
+    <label for="cir" style="margin-top:18px">Já fez alguma cirurgia ou teve lesão importante?</label>
+    <textarea id="cir" placeholder="Ex: cirurgia no joelho em 2022, hérnia de disco…"></textarea>
+
+    <label for="atv">Pratica alguma atividade física hoje?</label>
+    <input type="text" id="atv" placeholder="Ex: caminhada 3x por semana, musculação, nenhuma">
+  </div>
+
+  <div class="card">
+    <h2>Mais alguma coisa?</h2>
+    <textarea id="obs" placeholder="Algo que a gente deva saber antes da sua aula (opcional)"></textarea>
+  </div>
+
+  <label class="chk"><input type="checkbox" id="lgpd"> Autorizo o LM Estúdio a usar essas informações apenas para preparar e conduzir minhas aulas.</label>
+  <div class="err" id="err"></div>
+  <button class="btn" id="enviar" type="button">Enviar ficha</button>
+</div>
+
+<div class="ok" id="ok">
+  <div class="c">✓</div>
+  <h1>Ficha enviada!</h1>
+  <p class="sub">Obrigada. Já recebemos suas informações e vamos preparar uma aula pensada para você. Até breve!</p>
+</div>
+</div>
+
+<script>
+const SB_URL='https://wfzstlltekwjrlwlbwqg.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmenN0bGx0ZWt3anJsd2xid3FnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4MTk0MTksImV4cCI6MjA5NTM5NTQxOX0.wVFXAdTRg0I3aMcnVzHfrQUCTES9ZGQwVGQVRmpje6I';
+const LOCAIS=['Pescoço','Ombro direito','Ombro esquerdo','Parte alta das costas','Lombar','Quadril','Joelho direito','Joelho esquerdo','Tornozelo / pé','Cotovelo / punho','Outro'];
+const CONDS=['Hipertensão','Diabetes','Problema cardíaco','Osteoporose','Gestante','Hérnia de disco','Labirintite / tontura','Problema respiratório'];
+const est={dor:null,med:null,mob:null}; const locSel={}; const condSel={};
+
+document.querySelectorAll('.yn').forEach(g=>{
+  g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    g.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+    const k=g.dataset.k, v=b.dataset.v==='1'; est[k]=v;
+    document.getElementById('s_'+k).classList.toggle('show',v);
+  });
+});
+const elL=document.getElementById('locais');
+LOCAIS.forEach(l=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=l;
+  b.onclick=()=>{ if(l in locSel){delete locSel[l];b.classList.remove('on');} else {locSel[l]=5;b.classList.add('on');} notas(); };
+  elL.appendChild(b);});
+function notas(){
+  const el=document.getElementById('notas'); const salvo={};
+  el.querySelectorAll('input[type=range]').forEach(r=>salvo[r.dataset.l]=r.value);
+  el.innerHTML='';
+  Object.keys(locSel).forEach(l=>{
+    if(salvo[l]!==undefined) locSel[l]=Number(salvo[l]);
+    const d=document.createElement('div'); d.className='dor';
+    d.innerHTML=`<b>${l}</b><span class="n">${locSel[l]}</span><div style="clear:both"></div><input type="range" min="0" max="10" step="1" value="${locSel[l]}" data-l="${l}"><div class="sc"><span>0 sem dor</span><span>10 dor máxima</span></div>`;
+    const r=d.querySelector('input'); r.oninput=()=>{locSel[l]=Number(r.value);d.querySelector('.n').textContent=r.value;};
+    el.appendChild(d);
+  });
+}
+const elC=document.getElementById('cond');
+CONDS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=c;
+  b.onclick=()=>{ if(condSel[c]){delete condSel[c];b.classList.remove('on');} else {condSel[c]=1;b.classList.add('on');} };
+  elC.appendChild(b);});
+
+document.getElementById('enviar').onclick=async()=>{
+  const err=document.getElementById('err'); err.style.display='none';
+  const v=id=>document.getElementById(id).value.trim();
+  const fail=m=>{err.textContent=m;err.style.display='block';err.scrollIntoView({block:'center'});};
+  if(!v('nome')) return fail('Preencha seu nome.');
+  if(v('tel').replace(/\D/g,'').length<10) return fail('Preencha seu WhatsApp com DDD.');
+  if(est.dor===null||est.med===null||est.mob===null) return fail('Responda as perguntas de Sim/Não (dor, remédio e mobilidade).');
+  if(est.dor && !Object.keys(locSel).length) return fail('Toque nos locais onde sente dor.');
+  if(!document.getElementById('lgpd').checked) return fail('Marque a autorização para enviar.');
+  const dor=est.dor?Object.keys(locSel).map(l=>({local:l,nota:locSel[l]})):[];
+  const body={
+    nome:v('nome'),telefone:v('tel'),nascimento:v('nasc')||null,objetivo:v('obj')||null,
+    tem_dor:est.dor,dor,dor_maior:dor.reduce((m,x)=>Math.max(m,x.nota),0),dor_tempo:est.dor?(v('tempo')||null):null,
+    medicamentos:est.med,medicamentos_quais:est.med?(v('medq')||null):null,
+    mobilidade_reduzida:est.mob,mobilidade_obs:est.mob?(v('mobo')||null):null,
+    cirurgias:v('cir')||null,condicoes:Object.keys(condSel),atividade_fisica:v('atv')||null,observacoes:v('obs')||null
+  };
+  const btn=document.getElementById('enviar'); btn.disabled=true; btn.textContent='Enviando…';
+  try{
+    const r=await fetch(SB_URL+'/rest/v1/avaliacoes_experimentais',{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(body)});
+    if(!r.ok) throw new Error(await r.text());
+    document.getElementById('form').style.display='none'; document.getElementById('ok').style.display='block'; window.scrollTo(0,0);
+  }catch(e){ btn.disabled=false; btn.textContent='Enviar ficha'; fail('Não foi possível enviar agora. Verifique a internet e tente de novo.'); }
+};
+</script>
+</body>
+</html>
