@@ -99,6 +99,9 @@
 /* ── Reset & Base ──────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 14px; text-size-adjust: 100%; }
+/* iPhone/Safari: campos com menos de 16px fazem o navegador dar zoom ao tocar */
+@media (max-width: 1024px) { input, select, textarea, .fi { font-size: 16px !important; } }
+html { -webkit-text-size-adjust: 100%; }
 body {
   font-family: var(--font);
   background: var(--bg);
@@ -7635,9 +7638,8 @@ const DN_EX = [
   {k:'pr_ld', g:'Solo', n:'Prancha lateral direita', s:'Pr. dir.', o:DN_PLANK},
   {k:'pr_le', g:'Solo', n:'Prancha lateral esquerda', s:'Pr. esq.', o:DN_PLANK},
   {k:'pr_fr', g:'Solo', n:'Prancha (frontal)', s:'Prancha', o:DN_PLANK},
-  {k:'cad_fort', g:'Cadillac', n:'Fortalecimento unilateral', s:'Fort.', o:[['Completo',100],['Adaptado',70]]},
+  {k:'cad_fort', g:'Cadillac', n:'Fortalecimento unilateral aéreo', s:'Fort. aéreo', o:[['Completo',100],['Adaptado',70]]},
   {k:'cad_along', g:'Cadillac', n:'Alongamento na barra (esticar a perna)', s:'Barra', o:[['Completo',100],['Adaptado',70]]},
-  {k:'ref_pull', g:'Reformer', n:'Pulling straps (baixa, alta, tríceps 15x)', s:'Pulling', o:[['Tudo 15x',100],['Pelo menos 10 de cada',80]]},
   {k:'ref_snake', g:'Reformer', n:'Snake', s:'Snake', o:[['Completo',100],['No chão',80]]},
   {k:'bar_lat', g:'Barrel', n:'Fortalecimento lateral', s:'Lateral', o:[['10x',90],['15x',100]]},
   {k:'bar_piri', g:'Barrel', n:'Alongamento piriforme', s:'Piriforme', o:[['Adaptado',80],['Completo',100]]},
