@@ -930,8 +930,9 @@ select.fi {
     <button class="ni" id="btnPontoTop" onclick="nav('ponto')" style="display:none"><i class="ti ti-clock"></i>Controle de Ponto</button>
 
     <!-- Gestão -->
-    <div class="nsep">Gestão</div>
+    <div class="nsep">Estúdio</div>
     <button class="ni" id="ni_gestao" onclick="nav('gestao')"><i class="ti ti-checklist"></i>Gestão da Semana</button>
+    <button class="ni" id="ni_desafio" onclick="nav('desafio')"><i class="ti ti-trophy"></i>Desafio de Natal</button>
 
     <!-- Pilates -->
     <div class="nsep">Pilates</div>
@@ -998,6 +999,9 @@ select.fi {
       </button>
       <button class="mob-menu-item" onclick="fecharMaisMobile();nav('logs')">
         <i class="ti ti-history"></i>Histórico
+      </button>
+      <button class="mob-menu-item" onclick="fecharMaisMobile();nav('desafio')">
+        <i class="ti ti-trophy"></i>Desafio de Natal
       </button>
       <button class="mob-menu-item" onclick="fecharMaisMobile();nav('gestao')">
         <i class="ti ti-checklist"></i>Gestão da Semana
@@ -1379,7 +1383,7 @@ function checarPermissao(pagina){
   if(pagina==='logs'      && !perm.verFinGeral) return false;
   if(pagina==='ponto'     && !perm.verPonto) return false;
   // Fisio só pode ver início, alunos de pilates, pacientes de fisio e módulo esportivo
-  if(isFisio && !['home','p_alunos','f_pacientes','f_esportiva','fe_pront','fe_avalia','fe_atleta','fe_forca','fe_carga','fe_evolucao'].includes(pagina)) return false;
+  if(isFisio && !['home','desafio','p_alunos','f_pacientes','f_esportiva','fe_pront','fe_avalia','fe_atleta','fe_forca','fe_carga','fe_evolucao'].includes(pagina)) return false;
   // Recepção não acessa módulo clínico de fisioterapia esportiva
   const isRecepcao = usuarioAtual.perfil === 'recepcao';
   if(isRecepcao && ['f_esportiva','fe_pront','fe_avalia','fe_atleta','fe_forca','fe_carga','fe_evolucao'].includes(pagina)) return false;
@@ -1407,7 +1411,7 @@ function nav(p){
     l_dash:navLDash, l_vendas:navLVendas, l_estoque:navLEstoque,
     l_encomendas:navLEncomendas, l_clientes:navLClientes, l_entrada:navLEntrada,
     fin_geral:rFinGeral, logs:rLogs, gcal:rGcal,
-    ponto:navPonto, dre:navDRE, gestao:navGestao
+    ponto:navPonto, dre:navDRE, gestao:navGestao, desafio:navDesafio
   };
   if(fn[p]){
     try {
@@ -7620,6 +7624,166 @@ async function gRotina(){
     })));
     await gCarregar();
   }catch(e){ alert('Não foi possível carregar a rotina: '+e.message); }
+}
+
+// ══════════════════════════════════════════════════════════
+// DESAFIO ESPECIAL DE NATAL — lançamento por aluno ativo (todos os usuários)
+// ══════════════════════════════════════════════════════════
+const DN_PLANK = [['30s',50],['1min',65],['1′30',80],['2min',100]];
+const DN_EX = [
+  {k:'along', g:'Solo', n:'Alongamento sentado', s:'Along.', o:[['No joelho',60],['Na tíbia',80],['Mão no pé',100]]},
+  {k:'pr_ld', g:'Solo', n:'Prancha lateral direita', s:'Pr. dir.', o:DN_PLANK},
+  {k:'pr_le', g:'Solo', n:'Prancha lateral esquerda', s:'Pr. esq.', o:DN_PLANK},
+  {k:'pr_fr', g:'Solo', n:'Prancha (frontal)', s:'Prancha', o:DN_PLANK},
+  {k:'cad_fort', g:'Cadillac', n:'Fortalecimento unilateral', s:'Fort.', o:[['Completo',100],['Adaptado',70]]},
+  {k:'cad_along', g:'Cadillac', n:'Alongamento na barra (esticar a perna)', s:'Barra', o:[['Completo',100],['Adaptado',70]]},
+  {k:'ref_pull', g:'Reformer', n:'Pulling straps (baixa, alta, tríceps 15x)', s:'Pulling', o:[['Tudo 15x',100],['Pelo menos 10 de cada',80]]},
+  {k:'ref_snake', g:'Reformer', n:'Snake', s:'Snake', o:[['Completo',100],['No chão',80]]},
+  {k:'bar_lat', g:'Barrel', n:'Fortalecimento lateral', s:'Lateral', o:[['10x',90],['15x',100]]},
+  {k:'bar_piri', g:'Barrel', n:'Alongamento piriforme', s:'Piriforme', o:[['Adaptado',80],['Completo',100]]},
+  {k:'ch_push', g:'Chair', n:'Push down (descer o pedal até…)', s:'Push down', o:[['No joelho',60],['Na tíbia',80],['Mão no pé',100]]},
+  {k:'ch_table', g:'Chair', n:'Table top', s:'Table top', o:[['10x',80],['15x',100]]}
+];
+let dnAlunos=[], dnPts={}, dnObs={}, dnBusca='', dnFiltro='todos';
+
+async function dnReq(path, method='GET', body, extra){
+  const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${path}`, {
+    method,
+    headers:Object.assign({'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Prefer':'return=representation'}, extra||{}),
+    body: body!==undefined ? JSON.stringify(body) : undefined
+  }, 15000);
+  if(!r || !r.ok) throw new Error(r ? await r.text() : 'Sem conexão');
+  return r.json().catch(()=>[]);
+}
+function dnE(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function dnTotal(id){ const p=dnPts[id]||{}; return Object.values(p).reduce((s,x)=>s+x.pontos,0); }
+function dnQtd(id){ return Object.keys(dnPts[id]||{}).length; }
+function dnTemAlgo(id){ return dnQtd(id)>0 || !!(dnObs[id]&&dnObs[id].trim()); }
+
+async function navDesafio(){
+  set('<div style="display:flex;align-items:center;justify-content:center;height:200px"><div style="width:28px;height:28px;border:3px solid var(--border-md);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite"></div></div>');
+  try{
+    const al = await dnReq('alunos?select=id,nome&status=eq.A&order=nome');
+    dnAlunos = al.filter(a=>!/^a1teste$/i.test((a.nome||'').trim()))
+                 .sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR',{sensitivity:'base'}));
+    dnPts={}; let off=0;
+    while(true){
+      const rows = await dnReq(`desafio_natal_pontos?select=*&order=aluno_id&offset=${off}&limit=1000`);
+      rows.forEach(r=>{ (dnPts[r.aluno_id]=dnPts[r.aluno_id]||{})[r.exercicio]=r; });
+      if(rows.length<1000) break; off+=1000;
+    }
+    dnObs={};
+    (await dnReq('desafio_natal_obs?select=*')).forEach(r=>{ dnObs[r.aluno_id]=r.obs||''; });
+    dnRender();
+  }catch(e){ set('<div style="padding:32px;color:var(--err)">Erro ao carregar o desafio: '+dnE(e.message)+'</div>'); }
+}
+
+function dnRender(){
+  const q = dnBusca.trim().toLowerCase();
+  const lista = dnAlunos.filter(a=>
+    (!q || a.nome.toLowerCase().includes(q)) &&
+    (dnFiltro==='todos' || (dnFiltro==='feito'? dnTemAlgo(a.id) : !dnTemAlgo(a.id))));
+  const feitos = dnAlunos.filter(a=>dnTemAlgo(a.id)).length;
+  const grupos=[]; DN_EX.forEach(e=>{ const l=grupos[grupos.length-1]; if(l&&l.g===e.g) l.n++; else grupos.push({g:e.g,n:1}); });
+  const chip=(l,f)=>`<button class="g-chip${dnFiltro===f?' on':''}" onclick="dnFiltro='${f}';dnRender()">${l}</button>`;
+
+  let h=`<style>
+  .g-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .g-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .g-chip{border:1px solid var(--border-md);background:var(--white);color:var(--text-2);border-radius:99px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--font);min-height:34px}
+  .g-chip.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+  .dn-wrap{overflow:auto;max-height:calc(100vh - 290px);min-height:300px;border:1px solid var(--border);border-radius:14px;background:var(--white);-webkit-overflow-scrolling:touch}
+  .dn-t{border-collapse:separate;border-spacing:0;font-size:13px;min-width:max-content}
+  .dn-t th,.dn-t td{padding:0;border-bottom:1px solid var(--border);border-right:1px solid var(--border);text-align:center;background:var(--white)}
+  .dn-t thead th{position:sticky;top:0;z-index:3;background:var(--bg-2);font-size:11px;color:var(--text-2);font-weight:700;padding:8px 4px;height:38px}
+  .dn-t thead tr:first-child th{top:0;height:26px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-dark)}
+  .dn-t thead tr:nth-child(2) th{top:26px}
+  .dn-t .nm{position:sticky;left:0;z-index:2;text-align:left;min-width:150px;max-width:150px;padding:8px 10px;cursor:pointer;background:var(--white);box-shadow:2px 0 4px rgba(26,51,40,.06)}
+  .dn-t thead .nm{z-index:4;background:var(--bg-2)}
+  .dn-t .nm b{display:block;font-size:13px;color:var(--text-1);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dn-t .nm small{font-size:11.5px;color:var(--text-3);font-weight:600}
+  .dn-t .nm small.tot{color:var(--ok)}
+  .dn-c{min-width:64px;height:52px;cursor:pointer;font-weight:700;color:var(--text-3)}
+  .dn-c:active{background:var(--bg-2)}
+  .dn-c.p{color:var(--ok);background:var(--ok-bg)}
+  .dn-c.p.m{color:var(--warn);background:var(--warn-bg)}
+  .dn-op{display:flex;justify-content:space-between;align-items:center;width:100%;border:1.5px solid var(--border-md);background:var(--white);border-radius:14px;padding:14px 16px;margin-bottom:8px;font-size:15px;font-weight:600;color:var(--text-1);cursor:pointer;font-family:var(--font)}
+  .dn-op b{color:var(--ok)}
+  .dn-op.on{background:var(--ok);border-color:var(--ok);color:#fff}
+  .dn-op.on b{color:#fff}
+  </style>`;
+  h+=`<div class="pt">Desafio Especial de Natal</div><div class="ps">${dnAlunos.length} alunos ativos · ${feitos} com lançamento · ordem alfabética</div>
+  <div class="g-top" style="margin-top:10px">
+    <input class="fi" placeholder="Buscar aluno…" value="${dnE(dnBusca)}" oninput="dnBusca=this.value;dnRender();this.focus()" style="flex:1;min-width:150px;margin:0;font-size:16px" id="dnq">
+    <button class="btn btns" onclick="dnRanking()">🏆 Ranking</button>
+  </div>
+  <div class="g-chips">${chip('Todos','todos')}${chip('Já lançados','feito')}${chip('Faltam','falta')}</div>`;
+  h+=`<div class="dn-wrap"><table class="dn-t"><thead><tr><th class="nm" rowspan="2">Aluno</th>${grupos.map(g=>`<th colspan="${g.n}">${g.g}</th>`).join('')}</tr><tr>${DN_EX.map(e=>`<th>${e.s}</th>`).join('')}</tr></thead><tbody>`;
+  if(!lista.length) h+=`<tr><td colspan="${DN_EX.length+1}" style="padding:30px;color:var(--text-3)">Nenhum aluno encontrado.</td></tr>`;
+  lista.forEach(a=>{
+    const t=dnTotal(a.id), n=dnQtd(a.id);
+    h+=`<tr><td class="nm" onclick="dnAluno(${a.id})"><b>${dnE(a.nome)}</b><small class="${t?'tot':''}">${t?t+' pts · '+n+'/'+DN_EX.length:'sem lançamento'}${(dnObs[a.id]||'').trim()?' · 📝':''}</small></td>`;
+    DN_EX.forEach(e=>{
+      const r=(dnPts[a.id]||{})[e.k];
+      h+=`<td class="dn-c${r?' p'+(r.pontos<100?' m':''):''}" onclick="dnCelula(${a.id},'${e.k}')">${r?r.pontos:'+'}</td>`;
+    });
+    h+='</tr>';
+  });
+  h+='</tbody></table></div><div style="font-size:11.5px;color:var(--text-3);margin:8px 2px">Toque numa célula para lançar. Toque no nome para ver o resumo e escrever observações. Verde = 100 pontos; dourado = menos de 100.</div>';
+  const keep=document.activeElement&&document.activeElement.id==='dnq';
+  const pos=keep?document.activeElement.selectionStart:0;
+  const scroll=document.querySelector('.dn-wrap'); const sl=scroll?scroll.scrollLeft:0, st=scroll?scroll.scrollTop:0;
+  set(h);
+  const w=document.querySelector('.dn-wrap'); if(w){ w.scrollLeft=sl; w.scrollTop=st; }
+  if(keep){ const i=document.getElementById('dnq'); i.focus(); try{i.setSelectionRange(pos,pos);}catch(_){} }
+}
+
+function dnCelula(aid, k){
+  const a=dnAlunos.find(x=>x.id===aid), e=DN_EX.find(x=>x.k===k), atual=(dnPts[aid]||{})[k];
+  abrirModal(`<div class="mdt">${dnE(e.n)}</div><div style="font-size:13px;color:var(--text-3);margin:-6px 0 14px">${dnE(a.nome)}</div>
+    ${e.o.map(([l,p],i)=>`<button class="dn-op${atual&&atual.opcao===l?' on':''}" onclick="dnSalvar(${aid},'${k}',${i})"><span>${dnE(l)}</span><b>${p} pts</b></button>`).join('')}
+    <div class="mdf" style="display:flex;justify-content:space-between;gap:8px">
+      ${atual?`<button class="btn" style="color:var(--err)" onclick="dnLimpar(${aid},'${k}')">Limpar</button>`:'<span></span>'}
+      <button class="btn" onclick="fecharModal()">Cancelar</button></div>`);
+}
+async function dnSalvar(aid,k,i){
+  const e=DN_EX.find(x=>x.k===k), [opcao,pontos]=e.o[i];
+  try{
+    const r=await dnReq('desafio_natal_pontos?on_conflict=aluno_id,exercicio','POST',
+      {aluno_id:aid,exercicio:k,opcao,pontos,atualizado_por:usuarioAtual?.nome||'',updated_at:new Date().toISOString()},
+      {'Prefer':'resolution=merge-duplicates,return=representation'});
+    (dnPts[aid]=dnPts[aid]||{})[k]=r[0]||{aluno_id:aid,exercicio:k,opcao,pontos};
+    fecharModal(); dnRender();
+  }catch(err){ alert('Não foi possível salvar: '+err.message); }
+}
+async function dnLimpar(aid,k){
+  try{
+    await dnReq(`desafio_natal_pontos?aluno_id=eq.${aid}&exercicio=eq.${k}`,'DELETE');
+    if(dnPts[aid]) delete dnPts[aid][k];
+    fecharModal(); dnRender();
+  }catch(err){ alert('Não foi possível limpar: '+err.message); }
+}
+
+function dnAluno(aid){
+  const a=dnAlunos.find(x=>x.id===aid), p=dnPts[aid]||{};
+  abrirModal(`<div class="mdt">${dnE(a.nome)}</div>
+    <div style="font-size:24px;font-weight:700;color:var(--ok);margin:-4px 0 10px">${dnTotal(aid)} pts <span style="font-size:13px;color:var(--text-3);font-weight:600">· ${dnQtd(aid)} de ${DN_EX.length} exercícios</span></div>
+    ${DN_EX.map(e=>{const r=p[e.k];return `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px"><span>${dnE(e.n)}</span><b style="color:${r?(r.pontos<100?'var(--warn)':'var(--ok)'):'var(--text-4)'}">${r?dnE(r.opcao)+' · '+r.pontos:'—'}</b></div>`;}).join('')}
+    <label class="fl" style="margin-top:14px">Observações</label>
+    <textarea class="fi" id="dn_obs" rows="4" placeholder="Anotações livres sobre o desafio deste aluno">${dnE(dnObs[aid]||'')}</textarea>
+    <div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button><button class="btn btnb" onclick="dnSalvarObs(${aid})">Salvar observação</button></div>`);
+}
+async function dnSalvarObs(aid){
+  const v=document.getElementById('dn_obs').value;
+  try{
+    await dnReq('desafio_natal_obs?on_conflict=aluno_id','POST',{aluno_id:aid,obs:v,atualizado_por:usuarioAtual?.nome||'',updated_at:new Date().toISOString()},{'Prefer':'resolution=merge-duplicates,return=representation'});
+    dnObs[aid]=v; fecharModal(); dnRender();
+  }catch(err){ alert('Não foi possível salvar: '+err.message); }
+}
+function dnRanking(){
+  const r=dnAlunos.map(a=>({a,t:dnTotal(a.id),n:dnQtd(a.id)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t||x.a.nome.localeCompare(y.a.nome,'pt-BR'));
+  abrirModal(`<div class="mdt">🏆 Ranking</div>${r.length?r.map((x,i)=>`<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)"><span style="width:26px;font-weight:700;color:var(--gold-dark)">${i+1}º</span><span style="flex:1;font-size:14px">${dnE(x.a.nome)}</span><span style="font-size:11.5px;color:var(--text-3)">${x.n}/${DN_EX.length}</span><b style="color:var(--ok)">${x.t}</b></div>`).join(''):'<div style="color:var(--text-3);padding:20px 0">Ainda não há pontos lançados.</div>'}
+    <div class="mdf"><button class="btn btnb" onclick="fecharModal()">Fechar</button></div>`);
 }
 
 function set(h){document.getElementById('mn').innerHTML=h;}
