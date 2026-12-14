@@ -929,6 +929,10 @@ select.fi {
     <!-- Ponto — aparece primeiro para recepção -->
     <button class="ni" id="btnPontoTop" onclick="nav('ponto')" style="display:none"><i class="ti ti-clock"></i>Controle de Ponto</button>
 
+    <!-- Gestão -->
+    <div class="nsep">Gestão</div>
+    <button class="ni" id="ni_gestao" onclick="nav('gestao')"><i class="ti ti-checklist"></i>Gestão da Semana</button>
+
     <!-- Pilates -->
     <div class="nsep">Pilates</div>
     <button class="ni pilates" id="ni_home"        onclick="nav('home')"><i class="ti ti-home"></i>Início</button>
@@ -994,6 +998,9 @@ select.fi {
       </button>
       <button class="mob-menu-item" onclick="fecharMaisMobile();nav('logs')">
         <i class="ti ti-history"></i>Histórico
+      </button>
+      <button class="mob-menu-item" onclick="fecharMaisMobile();nav('gestao')">
+        <i class="ti ti-checklist"></i>Gestão da Semana
       </button>
       <button class="mob-menu-item" onclick="fecharMaisMobile();nav('ponto')">
         <i class="ti ti-clock"></i>Controle de Ponto
@@ -1336,7 +1343,7 @@ function aplicarPermissoes(){
     ['ni_p_dash','ni_p_agenda','ni_p_fin',
      'ni_l_vendas','ni_l_estoque','ni_l_encomendas','ni_l_entrada',
      'ni_fin_geral','ni_dre','ni_logs','btnFinGeral','btnDRE','btnLogs',
-     'btnPonto','btnPontoTop','btn_mobile_mais',
+     'btnPonto','btnPontoTop','btn_mobile_mais','ni_gestao',
      'btnAgenda'].forEach(id=>{
       const el = document.getElementById(id);
       if(el) el.style.display = 'none';
@@ -1400,7 +1407,7 @@ function nav(p){
     l_dash:navLDash, l_vendas:navLVendas, l_estoque:navLEstoque,
     l_encomendas:navLEncomendas, l_clientes:navLClientes, l_entrada:navLEntrada,
     fin_geral:rFinGeral, logs:rLogs, gcal:rGcal,
-    ponto:navPonto, dre:navDRE
+    ponto:navPonto, dre:navDRE, gestao:navGestao
   };
   if(fn[p]){
     try {
@@ -7271,6 +7278,350 @@ function fecharMaisMobile(){
 
 // UTILITÁRIOS
 // ═══════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════
+// GESTÃO DA SEMANA — tarefas do estúdio (admin + recepção)
+// ══════════════════════════════════════════════════════════
+let gSemana = null;            // segunda-feira da semana exibida (Date)
+let gTarefas = [];
+let gComents = {};             // tarefa_id -> [comentários]
+let gFiltroResp = 'todos', gFiltroSt = 'todos';
+const G_RESP = {camila:'Camila', larissa:'Larissa', fernando:'Fernando', todos:'Todos'};
+const G_DIAS = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+const G_CATS = ['Recepção','Alunos','Limpeza','Financeiro','Loja','Redes sociais','Manutenção','Outros'];
+const G_ST = {pendente:'Pendente', feito:'Feito', nao_feito:'Não feito'};
+
+// Rotina sugerida (botão "Carregar rotina padrão")
+const G_ROTINA = [
+  {t:'Abertura do estúdio (luzes, ar, música, conferir aparelhos e acessórios)', c:'Recepção', d:null, r:'camila'},
+  {t:'Fechamento do estúdio (desligar tudo, lixo, trancar, conferir caixa)', c:'Recepção', d:null, r:'camila'},
+  {t:'Bater o ponto todos os dias', c:'Recepção', d:null, r:'camila'},
+  {t:'Lançar presenças, faltas e reposições da semana no sistema', c:'Alunos', d:null, r:'camila'},
+  {t:'Responder WhatsApp dos alunos (meta: até 1h no horário comercial)', c:'Alunos', d:null, r:'camila'},
+  {t:'Conferir agenda da semana e confirmar aulas com os alunos', c:'Alunos', d:0, r:'camila'},
+  {t:'Conferir estoque da loja e anotar o que está faltando', c:'Loja', d:0, r:'camila'},
+  {t:'Cobrar mensalidades vencidas e que vencem esta semana', c:'Financeiro', d:1, r:'camila'},
+  {t:'Falar com alunos que estão sem vir há 2 semanas ou mais', c:'Alunos', d:2, r:'camila'},
+  {t:'Limpeza geral: espelhos, aparelhos, banheiro, vitrine', c:'Limpeza', d:3, r:'camila'},
+  {t:'Lançar no sistema as vendas e entradas de estoque da semana', c:'Loja', d:3, r:'camila'},
+  {t:'Conferir mensalidades pagas x lançadas e avisar pendências', c:'Financeiro', d:4, r:'camila'},
+  {t:'Conferir financeiro / DRE da semana', c:'Financeiro', d:4, r:'fernando'},
+  {t:'Revisar tarefas não feitas e planejar a próxima semana', c:'Outros', d:4, r:'larissa'}
+];
+
+function gIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function gParse(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function gMonday(d){ const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); const w=(x.getDay()+6)%7; x.setDate(x.getDate()-w); return x; }
+function gE(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function gQuem(){ const u=usuarioAtual?.username; return u==='marcela'?'larissa':(u||'camila'); }
+function gIsAdmin(){ return usuarioAtual?.perfil==='admin'; }
+function gFmtDia(d){ return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}).replace('.',''); }
+function gFmtHora(ts){ if(!ts) return ''; const d=new Date(ts); return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
+
+async function gReq(path, method='GET', body){
+  const r = await fetchWithTimeout(`${SB_URL}/rest/v1/${path}`, {
+    method,
+    headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Prefer':'return=representation'},
+    body: body!==undefined ? JSON.stringify(body) : undefined
+  }, 15000);
+  if(!r || !r.ok) throw new Error(r ? await r.text() : 'Sem conexão');
+  return r.json().catch(()=>[]);
+}
+
+async function navGestao(){
+  if(!gSemana) gSemana = gMonday(new Date());
+  set('<div style="display:flex;align-items:center;justify-content:center;height:200px"><div style="width:28px;height:28px;border:3px solid var(--border-md);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite"></div></div>');
+  await gCarregar();
+}
+
+async function gCarregar(){
+  try{
+    gTarefas = await gReq(`gestao_tarefas?semana_inicio=eq.${gIso(gSemana)}&order=dia_semana.asc.nullsfirst,id.asc`);
+    gComents = {};
+    if(gTarefas.length){
+      const cs = await gReq(`gestao_comentarios?tarefa_id=in.(${gTarefas.map(t=>t.id).join(',')})&order=created_at.asc`);
+      cs.forEach(c=>{ (gComents[c.tarefa_id]=gComents[c.tarefa_id]||[]).push(c); });
+    }
+    gRender();
+  }catch(e){
+    set('<div style="padding:32px;color:var(--err)">Erro ao carregar a gestão: '+gE(e.message)+'</div>');
+  }
+}
+
+function gMudarSemana(delta){
+  if(delta===0) gSemana = gMonday(new Date());
+  else { const d=new Date(gSemana); d.setDate(d.getDate()+7*delta); gSemana=d; }
+  navGestao();
+}
+
+function gRender(){
+  const hoje = gIso(new Date());
+  const fim = new Date(gSemana); fim.setDate(fim.getDate()+6);
+  const total=gTarefas.length, feitas=gTarefas.filter(t=>t.status==='feito').length;
+  const naof=gTarefas.filter(t=>t.status==='nao_feito').length, pend=gTarefas.filter(t=>t.status==='pendente').length;
+  const pct = total? Math.round(feitas/total*100):0;
+  const dataTarefa = t => { const d=new Date(gSemana); d.setDate(d.getDate()+(t.dia_semana==null?6:t.dia_semana)); return gIso(d); };
+  const atrasada = t => t.status==='pendente' && dataTarefa(t) < hoje;
+
+  // visão por pessoa
+  const porPessoa = ['camila','larissa','fernando'].map(r=>{
+    const l=gTarefas.filter(t=>t.responsavel===r); const f=l.filter(t=>t.status==='feito').length;
+    return {r, n:l.length, f};
+  }).filter(p=>p.n>0);
+
+  const lista = gTarefas.filter(t=>
+    (gFiltroResp==='todos' || t.responsavel===gFiltroResp || t.responsavel==='todos') &&
+    (gFiltroSt==='todos' || (gFiltroSt==='atrasada' ? atrasada(t) : t.status===gFiltroSt))
+  );
+
+  const chip = (lbl,ativo,fn)=>`<button class="g-chip${ativo?' on':''}" onclick="${fn}">${lbl}</button>`;
+  const falta = gTarefas.filter(t=>t.status!=='feito' && (t.status==='nao_feito' || atrasada(t)));
+
+  let h = `<style>
+  .g-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .g-bar{height:8px;background:var(--bg-3);border-radius:99px;overflow:hidden;margin-top:8px}
+  .g-bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
+  .g-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .g-chip{border:1px solid var(--border-md);background:var(--white);color:var(--text-2);border-radius:99px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--font);min-height:34px}
+  .g-chip.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+  .g-day{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin:18px 2px 8px;display:flex;align-items:center;gap:8px}
+  .g-day.hoje{color:var(--gold-dark)}
+  .g-day.hoje:after{content:'HOJE';background:var(--gold);color:#fff;border-radius:99px;padding:2px 8px;font-size:9.5px}
+  .g-t{display:flex;align-items:center;gap:10px;background:var(--white);border:1px solid var(--border);border-radius:14px;padding:10px 10px 10px 12px;margin-bottom:8px;cursor:pointer;box-shadow:var(--shadow-xs)}
+  .g-t:active{background:var(--bg-2)}
+  .g-t.feito{background:var(--ok-bg);border-color:rgba(26,107,58,.2)}
+  .g-t.feito .g-tt{text-decoration:line-through;color:var(--text-3)}
+  .g-t.nao_feito{background:var(--err-bg);border-color:rgba(184,50,50,.25)}
+  .g-t.atras{border-color:rgba(140,104,0,.4);background:var(--warn-bg)}
+  .g-ck,.g-x{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:2px solid var(--border-str);background:var(--white);color:var(--text-3);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .g-t.feito .g-ck{background:var(--ok);border-color:var(--ok);color:#fff}
+  .g-t.nao_feito .g-x{background:var(--err);border-color:var(--err);color:#fff}
+  .g-tb{flex:1;min-width:0}
+  .g-tt{font-size:14px;font-weight:600;color:var(--text-1);line-height:1.35}
+  .g-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:11px;color:var(--text-3);align-items:center}
+  .g-b{background:var(--bg-2);border-radius:99px;padding:2px 9px;font-weight:600;color:var(--text-2)}
+  .g-b.alta{background:var(--err-bg);color:var(--err)}
+  .g-cm{font-size:12px;color:var(--text-2);margin-top:5px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .g-warn{background:var(--warn-bg);border:1px solid rgba(140,104,0,.25);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:13px;color:var(--text-1)}
+  .g-warn b{color:var(--warn)}
+  .g-pp{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .g-pp div{flex:1;min-width:110px;background:var(--bg-2);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--text-2)}
+  .g-pp b{display:block;font-size:15px;color:var(--text-1)}
+  .g-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}
+  .g-st button{border:1.5px solid var(--border-md);background:var(--white);border-radius:12px;padding:11px 6px;font-weight:700;font-size:13px;cursor:pointer;font-family:var(--font);color:var(--text-2)}
+  .g-st button.on.pendente{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+  .g-st button.on.feito{background:var(--ok);border-color:var(--ok);color:#fff}
+  .g-st button.on.nao_feito{background:var(--err);border-color:var(--err);color:#fff}
+  .g-cmt{background:var(--bg-2);border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:13px;color:var(--text-1);line-height:1.4}
+  .g-cmt small{display:block;color:var(--text-3);font-size:11px;margin-bottom:2px;font-weight:600}
+  .fi,.fl{font-size:16px}
+  </style>`;
+
+  h += `<div class="pt">Gestão da semana</div><div class="ps">${gFmtDia(gSemana)} a ${gFmtDia(fim)} de ${fim.getFullYear()}</div>`;
+  h += `<div class="g-top">
+    <button class="btn btns" onclick="gMudarSemana(-1)" style="font-size:16px;padding:6px 14px">‹</button>
+    <button class="btn btns" onclick="gMudarSemana(0)">Esta semana</button>
+    <button class="btn btns" onclick="gMudarSemana(1)" style="font-size:16px;padding:6px 14px">›</button>
+    <span style="flex:1"></span>
+    <button class="btn btns" onclick="gRotina()">Rotina padrão</button>
+    <button class="btn btnb" onclick="gNova()">+ Nova tarefa</button>
+  </div>`;
+
+  // resumo
+  h += `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">
+    <div class="mc" style="padding:12px"><div class="lb">Feitas</div><div class="vl vg" style="font-size:24px">${feitas}<span style="font-size:13px;color:var(--text-3)"> / ${total}</span></div><div class="s2">${pct}%</div></div>
+    <div class="mc" style="padding:12px"><div class="lb">Não feitas</div><div class="vl vr" style="font-size:24px">${naof}</div><div class="s2">atenção</div></div>
+    <div class="mc" style="padding:12px"><div class="lb">Pendentes</div><div class="vl va" style="font-size:24px">${pend}</div><div class="s2">a fazer</div></div>
+  </div>
+  <div class="g-bar" style="margin:-4px 0 14px"><i style="width:${pct}%"></i></div>`;
+
+  if(gIsAdmin() && porPessoa.length){
+    h += `<div class="g-pp" style="margin:0 0 14px">${porPessoa.map(p=>`<div><b>${G_RESP[p.r]}</b>${p.f} de ${p.n} feitas</div>`).join('')}</div>`;
+  }
+
+  if(falta.length){
+    h += `<div class="g-warn"><b>O que falta:</b> ${falta.length} tarefa${falta.length>1?'s':''} ${falta.length>1?'estão':'está'} não feita${falta.length>1?'s':''} ou atrasada${falta.length>1?'s':''}.
+      <div style="margin-top:6px">${falta.slice(0,6).map(t=>`• ${gE(t.titulo)} <span style="color:var(--text-3)">(${G_RESP[t.responsavel]})</span>`).join('<br>')}${falta.length>6?'<br>…':''}</div>
+      <button class="g-chip" style="margin-top:8px" onclick="gFiltroSt='atrasada';gFiltroResp='todos';gRender()">Ver só atrasadas</button></div>`;
+  }
+
+  h += `<div class="g-chips">${
+    chip('Todos',gFiltroResp==='todos',"gFiltroResp='todos';gRender()")+
+    ['camila','larissa','fernando'].map(r=>chip(G_RESP[r],gFiltroResp===r,`gFiltroResp='${r}';gRender()`)).join('')
+  }</div><div class="g-chips">${
+    chip('Todas',gFiltroSt==='todos',"gFiltroSt='todos';gRender()")+
+    chip('Pendentes',gFiltroSt==='pendente',"gFiltroSt='pendente';gRender()")+
+    chip('Feitas',gFiltroSt==='feito',"gFiltroSt='feito';gRender()")+
+    chip('Não feitas',gFiltroSt==='nao_feito',"gFiltroSt='nao_feito';gRender()")+
+    chip('Atrasadas',gFiltroSt==='atrasada',"gFiltroSt='atrasada';gRender()")
+  }</div>`;
+
+  if(!gTarefas.length){
+    h += `<div style="text-align:center;padding:40px 16px;color:var(--text-3)"><i class="ti ti-checklist" style="font-size:42px;opacity:.3;display:block;margin-bottom:10px"></i>
+      Nenhuma tarefa nesta semana.<br>Toque em <b>Nova tarefa</b> ou carregue a <b>Rotina padrão</b>.</div>`;
+  } else if(!lista.length){
+    h += `<div style="text-align:center;padding:30px;color:var(--text-3)">Nenhuma tarefa com esses filtros.</div>`;
+  } else {
+    const grupos = [{k:null,lbl:'Semana toda'}, ...G_DIAS.map((n,i)=>({k:i,lbl:n}))];
+    grupos.forEach(g=>{
+      const ts = lista.filter(t=>(t.dia_semana==null?null:t.dia_semana)===g.k);
+      if(!ts.length) return;
+      const dd = g.k==null?null:new Date(gSemana.getFullYear(),gSemana.getMonth(),gSemana.getDate()+g.k);
+      const ehHoje = dd && gIso(dd)===hoje;
+      h += `<div class="g-day${ehHoje?' hoje':''}">${g.lbl}${dd?' · '+gFmtDia(dd):''}</div>`;
+      ts.forEach(t=>{
+        const cs = gComents[t.id]||[]; const ult = cs[cs.length-1];
+        h += `<div class="g-t ${t.status}${atrasada(t)?' atras':''}" onclick="gAbrir(${t.id})">
+          <button class="g-ck" title="Feito" onclick="event.stopPropagation();gToggle(${t.id},'feito')">✓</button>
+          <div class="g-tb">
+            <div class="g-tt">${gE(t.titulo)}</div>
+            <div class="g-meta">
+              <span class="g-b">${G_RESP[t.responsavel]||t.responsavel}</span>
+              ${t.categoria?`<span class="g-b">${gE(t.categoria)}</span>`:''}
+              ${t.prioridade==='alta'?'<span class="g-b alta">Prioridade</span>':''}
+              ${atrasada(t)?'<span class="g-b alta">Atrasada</span>':''}
+              ${cs.length?`<span>💬 ${cs.length}</span>`:''}
+              ${t.status==='feito'&&t.concluido_por?`<span>✓ ${gE(t.concluido_por)}</span>`:''}
+            </div>
+            ${ult?`<div class="g-cm">${gE(ult.autor)}: ${gE(ult.texto)}</div>`:''}
+          </div>
+          <button class="g-x" title="Não feito" onclick="event.stopPropagation();gToggle(${t.id},'nao_feito')">✕</button>
+        </div>`;
+      });
+    });
+  }
+  set(h);
+}
+
+async function gPatch(id, dados){
+  dados.updated_at = new Date().toISOString();
+  const r = await gReq(`gestao_tarefas?id=eq.${id}`,'PATCH',dados);
+  const i = gTarefas.findIndex(t=>t.id===id);
+  if(i>=0 && r[0]) gTarefas[i]=r[0];
+  return r[0];
+}
+
+async function gToggle(id, alvo){
+  const t = gTarefas.find(x=>x.id===id); if(!t) return;
+  const novo = t.status===alvo ? 'pendente' : alvo;
+  try{
+    await gPatch(id, {status:novo, concluido_por: novo==='pendente'?null:(usuarioAtual?.nome||gQuem()), concluido_em: novo==='pendente'?null:new Date().toISOString()});
+    gRender();
+    if(novo==='nao_feito') gAbrir(id, true);
+  }catch(e){ alert('Não foi possível salvar: '+e.message); }
+}
+
+function gOpcoesResp(sel){ return ['camila','larissa','fernando','todos'].map(r=>`<option value="${r}"${sel===r?' selected':''}>${G_RESP[r]}</option>`).join(''); }
+function gOpcoesDia(sel){ return `<option value=""${sel==null?' selected':''}>Semana toda</option>`+G_DIAS.map((n,i)=>`<option value="${i}"${sel===i?' selected':''}>${n}</option>`).join(''); }
+function gOpcoesCat(sel){ return `<option value=""></option>`+G_CATS.map(c=>`<option${sel===c?' selected':''}>${c}</option>`).join(''); }
+
+function gAbrir(id, focarComentario){
+  const t = gTarefas.find(x=>x.id===id); if(!t) return;
+  const cs = gComents[id]||[];
+  const podeExcluir = gIsAdmin() || t.criado_por===gQuem();
+  abrirModal(`
+    <div class="mdt">Tarefa</div>
+    <label class="fl">Tarefa</label>
+    <input class="fi" id="g_tit" value="${gE(t.titulo)}" onchange="gCampo(${id},'titulo',this.value.trim())">
+    <div class="fr2">
+      <div><label class="fl">Responsável</label><select class="fi" onchange="gCampo(${id},'responsavel',this.value)">${gOpcoesResp(t.responsavel)}</select></div>
+      <div><label class="fl">Dia</label><select class="fi" onchange="gCampo(${id},'dia_semana',this.value===''?null:Number(this.value))">${gOpcoesDia(t.dia_semana)}</select></div>
+    </div>
+    <label class="fl">Situação</label>
+    <div class="g-st">${['pendente','feito','nao_feito'].map(s=>`<button class="${s}${t.status===s?' on':''}" onclick="gSetStatus(${id},'${s}')">${G_ST[s]}</button>`).join('')}</div>
+    ${t.concluido_por&&t.status!=='pendente'?`<div style="font-size:11.5px;color:var(--text-3);margin-bottom:6px">Marcado por ${gE(t.concluido_por)} em ${gFmtHora(t.concluido_em)}</div>`:''}
+    <label class="fl">Comentários</label>
+    <div id="g_cms">${cs.length?cs.map(c=>`<div class="g-cmt"><small>${gE(c.autor)} · ${gFmtHora(c.created_at)}</small>${gE(c.texto)}</div>`).join(''):'<div style="font-size:12.5px;color:var(--text-3);margin-bottom:8px">Nenhum comentário ainda.</div>'}</div>
+    <div style="display:flex;gap:8px;align-items:flex-end">
+      <textarea class="fi" id="g_novo_cm" rows="2" placeholder="Escreva um comentário…" style="flex:1;margin:0"></textarea>
+      <button class="btn btnb" onclick="gComentar(${id})">Enviar</button>
+    </div>
+    <div class="mdf" style="display:flex;gap:8px;justify-content:space-between;margin-top:16px">
+      ${podeExcluir?`<button class="btn" style="color:var(--err)" onclick="gExcluir(${id})">Excluir tarefa</button>`:'<span></span>'}
+      <button class="btn btnb" onclick="fecharModal();gRender()">Fechar</button>
+    </div>`);
+  if(focarComentario) setTimeout(()=>document.getElementById('g_novo_cm')?.focus(),150);
+}
+
+async function gCampo(id, campo, valor){
+  if(campo==='titulo' && !valor) return;
+  try{ await gPatch(id,{[campo]:valor}); }catch(e){ alert('Não foi possível salvar: '+e.message); }
+}
+async function gSetStatus(id, st){
+  try{
+    await gPatch(id,{status:st, concluido_por: st==='pendente'?null:(usuarioAtual?.nome||gQuem()), concluido_em: st==='pendente'?null:new Date().toISOString()});
+    gAbrir(id, st==='nao_feito');
+  }catch(e){ alert('Não foi possível salvar: '+e.message); }
+}
+async function gComentar(id){
+  const el = document.getElementById('g_novo_cm'); const txt = (el?.value||'').trim(); if(!txt) return;
+  try{
+    const r = await gReq('gestao_comentarios','POST',{tarefa_id:id, autor:usuarioAtual?.nome||gQuem(), texto:txt});
+    (gComents[id]=gComents[id]||[]).push(r[0]);
+    gAbrir(id);
+  }catch(e){ alert('Não foi possível enviar: '+e.message); }
+}
+async function gExcluir(id){
+  if(!confirm('Excluir esta tarefa e seus comentários?')) return;
+  try{
+    const t = gTarefas.find(x=>x.id===id);
+    await gReq(`gestao_tarefas?id=eq.${id}`,'DELETE');
+    gTarefas = gTarefas.filter(x=>x.id!==id);
+    try{ registrarLog('excluiu tarefa','gestao_tarefas',t?.titulo||''); }catch(_){}
+    fecharModal(); gRender();
+  }catch(e){ alert('Não foi possível excluir: '+e.message); }
+}
+
+function gNova(){
+  abrirModal(`
+    <div class="mdt">Nova tarefa</div>
+    <label class="fl">O que precisa ser feito? *</label>
+    <input class="fi" id="gn_tit" placeholder="Ex: Conferir estoque de meias">
+    <div class="fr2">
+      <div><label class="fl">Responsável</label><select class="fi" id="gn_resp">${gOpcoesResp(gQuem()==='camila'?'camila':'camila')}</select></div>
+      <div><label class="fl">Dia</label><select class="fi" id="gn_dia">${gOpcoesDia(null)}</select></div>
+    </div>
+    <div class="fr2">
+      <div><label class="fl">Categoria</label><select class="fi" id="gn_cat">${gOpcoesCat('')}</select></div>
+      <div><label class="fl">Prioridade</label><select class="fi" id="gn_pri"><option value="normal">Normal</option><option value="alta">Alta</option></select></div>
+    </div>
+    <label class="fl">Detalhes (opcional)</label>
+    <textarea class="fi" id="gn_desc" rows="2" placeholder="Algo que ajude a executar a tarefa"></textarea>
+    <div class="mdf"><button class="btn" onclick="fecharModal()">Cancelar</button>
+    <button class="btn btnb" onclick="gSalvarNova()">Adicionar</button></div>`);
+  setTimeout(()=>document.getElementById('gn_tit')?.focus(),150);
+}
+async function gSalvarNova(){
+  const tit = document.getElementById('gn_tit').value.trim();
+  if(!tit){ alert('Escreva o nome da tarefa.'); return; }
+  const dia = document.getElementById('gn_dia').value;
+  try{
+    const r = await gReq('gestao_tarefas','POST',{
+      titulo:tit, descricao:document.getElementById('gn_desc').value.trim()||null,
+      semana_inicio:gIso(gSemana), dia_semana: dia===''?null:Number(dia),
+      responsavel:document.getElementById('gn_resp').value,
+      categoria:document.getElementById('gn_cat').value||null,
+      prioridade:document.getElementById('gn_pri').value,
+      criado_por:gQuem()
+    });
+    try{ registrarLog('criou tarefa','gestao_tarefas',tit); }catch(_){}
+    fecharModal(); await gCarregar();
+  }catch(e){ alert('Não foi possível adicionar: '+e.message); }
+}
+
+async function gRotina(){
+  const existentes = new Set(gTarefas.map(t=>t.titulo));
+  const novas = G_ROTINA.filter(x=>!existentes.has(x.t));
+  if(!novas.length){ alert('A rotina padrão já está toda nesta semana.'); return; }
+  if(!confirm(`Adicionar ${novas.length} tarefas da rotina padrão (Camila, Larissa e Fernando) a esta semana?\nDepois você pode editar ou excluir qualquer uma.`)) return;
+  try{
+    await gReq('gestao_tarefas','POST', novas.map(x=>({
+      titulo:x.t, categoria:x.c, dia_semana:x.d, responsavel:x.r,
+      semana_inicio:gIso(gSemana), criado_por:gQuem()
+    })));
+    await gCarregar();
+  }catch(e){ alert('Não foi possível carregar a rotina: '+e.message); }
+}
+
 function set(h){document.getElementById('mn').innerHTML=h;}
 function mc(lb,cor,vl,s2){return '<div class="mc"><div class="lb">'+lb+'</div><div class="vl '+cor+'">'+vl+'</div><div class="s2">'+s2+'</div></div>';}
 function fs(n,cor,lb){return '<div class="fs"><div class="fn" style="color:'+cor+'">'+n+'</div><div class="fl">'+lb+'</div></div>';}
