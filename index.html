@@ -4913,7 +4913,7 @@ async function salvarAluno(){
     navPAlunos();
     const novoAl = insNovo && insNovo[0];
     if(novoAl && novoAl.status==='A'){
-      setTimeout(()=>ctPosCadastro({id:novoAl.id,nome:novoAl.nome,telefone:novoAl.telefone,plano:novoAl.plano,valor:novoAl.valor,plano_inicio:novoAl.plano_inicio}),250);
+      setTimeout(()=>ctPosCadastro({id:novoAl.id,nome:novoAl.nome,telefone:novoAl.telefone,plano:novoAl.plano,valor:novoAl.valor,plano_inicio:novoAl.plano_inicio,prox_vencto:novoAl.prox_vencto}),250);
     }
   } catch(e){
     if(btn){ btn.disabled=false; btn.textContent='Salvar aluno'; }
@@ -8214,7 +8214,7 @@ async function rtSalvarRenovacao(id){
   try{
     await rtSalvarAluno(id,{plano,valor,plano_inicio:ini,plano_inicio_ok:true},['renovou plano',a.nome+' — '+plano+' a partir de '+rtBR(rtParseISO(ini))]);
     let row=null;
-    if(gerar){ if(await ctPublicado()) row=await ctCriarLink({id:a.id,nome:a.nome,telefone:a.telefone,plano,valor,plano_inicio:ini}); }
+    if(gerar){ if(await ctPublicado()) row=await ctCriarLink({id:a.id,nome:a.nome,telefone:a.telefone,plano,valor,plano_inicio:ini,prox_vencto:a.prox_vencto}); }
     fecharModal(); await rtCarregar(); rtRender();
     if(row) ctMostrarLink(row);
     else if(gerar) alert('Plano renovado. O termo ainda não foi publicado, então o link não foi gerado. Publique o texto na aba Termos de aceite.');
@@ -8230,41 +8230,48 @@ function rtLinhasAluno(a){
 
 // ══ TERMOS DE ACEITE ══════════════════════════════════════
 const CT_TEXTO_PADRAO=[
-'## 1. Seu plano',
-'- Aluna(o): {{nome}}',
-'- Plano: {{plano}}',
-'- Valor mensal: {{valor}}',
-'- Início do plano: {{inicio}}',
-'- Término do plano: {{fim}}',
-'',
-'## 2. Vencimento e renovação',
-'- O plano vale até a data de término informada acima.',
-'- Avisaremos você com antecedência para combinar a renovação.',
-'- Depois do término, você pode contratar um novo plano com o estúdio, nas condições e valores vigentes na data.',
-'- [[Se o plano renova sozinho, explique aqui como funciona e como cancelar. Se não renova, apague esta linha.]]',
-'',
-'## 3. Pagamento',
-'- A mensalidade vence todo dia [[dia do vencimento]] ou na data combinada com o estúdio.',
-'- [[Regra para atraso no pagamento, se houver.]]',
-'',
-'## 4. Reposição de aulas',
-'- Aula desmarcada com pelo menos [[número]] horas de antecedência pode ser reposta em até [[prazo, por exemplo 30 dias]].',
-'- [[Regra para falta sem aviso ou aviso fora do prazo.]]',
-'- [[Regra para feriados, recesso e aulas canceladas pelo estúdio.]]',
-'',
-'## 5. Saúde e segurança',
-'- Informei ao estúdio minhas condições de saúde, lesões e limitações, e vou avisar se algo mudar.',
-'- Posso interromper qualquer exercício se sentir dor ou desconforto e vou avisar a instrutora.',
-'- [[Exigência de atestado ou liberação médica, se o estúdio pedir.]]',
-'',
-'## 6. Uso de imagem',
-'Nesta página você escolhe, em um campo separado, se autoriza ou não o uso da sua imagem (fotos e vídeos das aulas) nas redes sociais e nos materiais de divulgação do LM Estúdio. A sua escolha não muda o seu plano nem o seu atendimento. Você pode mudar de ideia a qualquer momento avisando o estúdio.',
-'',
-'## 7. Dados pessoais',
-'Seus dados (nome, telefone, informações de saúde e de pagamento) são usados para atendimento, cobrança e organização das aulas. Não são compartilhados com terceiros, exceto quando a lei exigir. Você pode pedir acesso, correção ou exclusão dos seus dados ao estúdio.',
-'',
-'## 8. Aceite eletrônico',
-'Ao marcar a caixa de aceite e confirmar, você concorda com este termo. Registramos a data, a hora e o nome digitado como comprovante.'
+"## Contratada",
+"LM ESTÚDIO PILATES & FISIOTERAPIA, inscrito no CNPJ sob o nº 57.421.467/0001-22, com sede na Rua Maria das Dores Delfim, 739, Embu Guaçu - SP.",
+"",
+"## Contratante (aluno)",
+"{{nome}}. Estado civil, CPF, RG, endereço e telefone são informados por você nesta página.",
+"",
+"## 1. Do objeto e frequência",
+"O objeto deste contrato é a prestação de serviços de Pilates. As aulas possuem duração de 50 minutos a 1 hora, com frequência e horários fixados no ato da matrícula.",
+"",
+"## 2. Do plano e valores",
+"O CONTRATANTE opta expressamente pela seguinte modalidade de plano e frequência:",
+"- Plano e frequência: {{plano}}",
+"- Valor: {{condicao}}",
+"- Início do plano: {{inicio}}",
+"- Término do plano: {{fim}}",
+"- Forma de pagamento: {{forma}}",
+"- Vencimento: {{vencimento}}",
+"",
+"## 3. Do cancelamento antecipado e multa rescisória",
+"- Plano Mensal: Pode ser interrompido a qualquer momento, desde que o aluno avise com antecedência mínima de 15 dias antes do próximo vencimento. Não há devolução de valores após o início do mês vigente.",
+"- Planos de Fidelidade (Trimestral e Semestral): Caso o aluno solicite o cancelamento antes do prazo final do contrato, será aplicada uma multa rescisória de 10% sobre o saldo devedor restante (soma das parcelas que ainda venceriam até o fim do plano).",
+"- Exemplo Prático: Se um aluno do plano Semestral (2x na semana, R$ 400,00) cancelar faltando 3 meses para acabar, o saldo restante é de R$ 1.200,00. A multa de 10% será de R$ 120,00.",
+"- Isenção de Multa: O aluno ficará isento da multa apenas mediante apresentação de atestado médico definitivo que contraindique a prática de atividades físicas.",
+"",
+"## 4. Das regras de reposição de aulas",
+"- Aviso de Falta: O aluno deve desmarcar sua aula com antecedência mínima de 4 (quatro) horas.",
+"- Falta sem Aviso: Ausências informadas fora do prazo ou não justificadas serão consideradas como aula dada, sem direito a reposição.",
+"- Prazo de Utilização: As aulas desmarcadas corretamente devem ser repostas em até 30 (trinta) dias, conforme a disponibilidade de horários do estúdio. Fica proibido o acúmulo de reposições após esse prazo.",
+"- Limite Mensal: É permitido no máximo 2 (duas) reposições por mês.",
+"- Cancelamento da Reposição: Caso o aluno desmarque uma aula de reposição já agendada, perderá o direito a ela, sem nova reposição.",
+"",
+"## 5. Do trancamento do plano (férias/viagens)",
+"No plano Semestral, o aluno terá direito a trancar o plano temporariamente por motivo de férias ou viagens por até 15 dias, estendendo a vigência final do contrato pelo mesmo período. O estúdio deve ser avisado por escrito com 15 dias de antecedência.",
+"",
+"## 6. Uso de imagem e proteção de dados (LGPD)",
+"O aluno pode autorizar o LM Estúdio Pilates a utilizar fotos e vídeos gravados durante os treinos para divulgação nas redes sociais oficiais (Instagram @lmestudiopilates). Essa escolha é feita no campo \"Uso de imagem\" desta página e não altera o plano nem o atendimento. Seus dados pessoais serão armazenados e protegidos estritamente para a gestão deste contrato.",
+"",
+"## 7. Do término do plano e da renovação",
+"O plano termina na data informada na cláusula 2. Depois dessa data, o aluno pode contratar um novo plano com o estúdio, nas condições e valores vigentes. O estúdio avisará com antecedência.",
+"",
+"## 8. Do aceite eletrônico",
+"Este contrato é firmado de forma eletrônica. Ao marcar a caixa de aceite e confirmar, o aluno (ou responsável legal) concorda com todas as cláusulas. Ficam registrados a data, a hora e o nome digitado, e o aluno pode guardar uma cópia desta página."
 ].join('\n');
 function ctVars(txt,v){ return String(txt||'').replace(/\{\{(\w+)\}\}/g,(m,k)=>v[k]!=null?v[k]:m); }
 function ctHtml(txt){
@@ -8278,10 +8285,19 @@ function ctHtml(txt){
   });
   cl(); return out.join('');
 }
+function ctCondicao(plano,valor){
+  const v=Number(valor)||0, n=rtDur(plano), m=rtMoeda(v);
+  if(n>1) return n+' parcelas de '+m+' (total: '+rtMoeda(v*n)+')';
+  if(/^mensal/i.test(plano||'')) return m+' por mês (sem fidelidade)';
+  return m+' por mês';
+}
+function ctDiaVenc(al){ const d=rtParseBR(al.prox_vencto)||rtParseISO(al.plano_inicio); return d?d.getDate():null; }
 function ctValores(r){
   const i=rtParseISO(r.plano_inicio), n=rtDur(r.plano), f=r.plano_fim?rtParseISO(r.plano_fim):(i&&n?rtAddMeses(i,n):null);
-  return {nome:r.aluno_nome||r.nome||'',plano:r.plano||'a combinar',valor:r.valor!=null?rtMoeda(r.valor):'a combinar',inicio:i?rtBR(i):'a combinar',
-    fim:f?rtBR(f):(n?'a combinar':'sem data fixa (mês a mês)')};
+  return {nome:r.aluno_nome||r.nome||'',plano:r.plano||'a combinar',valor:r.valor!=null?rtMoeda(r.valor):'a combinar',
+    condicao:r.valor!=null?ctCondicao(r.plano,r.valor):'a combinar',inicio:i?rtBR(i):'a combinar',
+    fim:f?rtBR(f):(n?'a combinar':'sem data fixa (mês a mês)'),forma:r.forma_pagamento||'a escolher na página do aceite',
+    vencimento:r.vencimento_dia?('todo dia '+r.vencimento_dia+' de cada mês'):'a combinar'};
 }
 function ctLink(tok){ return location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/,'')+'contrato.html?t='+tok; }
 function ctToken(){
@@ -8298,7 +8314,7 @@ async function ctCriarLink(al){
   await rtApi(`termos_aceites?aluno_id=eq.${al.id}&status=eq.pendente`,{method:'PATCH',body:JSON.stringify({status:'cancelado'})});
   const r=await rtApi('termos_aceites',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({
     token:ctToken(),aluno_id:al.id,aluno_nome:al.nome,telefone:al.telefone||null,plano:al.plano||null,valor:Number(al.valor)||0,
-    plano_inicio:al.plano_inicio||null,plano_fim:fim?rtIso(fim):null,criado_por:usuarioAtual?.nome||null})});
+    plano_inicio:al.plano_inicio||null,plano_fim:fim?rtIso(fim):null,vencimento_dia:ctDiaVenc(al),criado_por:usuarioAtual?.nome||null})});
   try{ await registrarLog('gerou termo de aceite','termos_aceites',al.nome); }catch(_){}
   return r[0];
 }
@@ -8333,7 +8349,7 @@ async function ctPosCadastro(al){
 }
 async function ctPosCadastroGerar(){
   const al=window._ctNovo; if(!al) return; const b=document.getElementById('ctp_b'); if(b){ b.disabled=true; b.textContent='Gerando…'; }
-  try{ const row=await ctCriarLink({id:al.id,nome:al.nome,telefone:al.telefone,plano:al.plano,valor:al.valor,plano_inicio:al.plano_inicio}); fecharModal(); ctMostrarLink(row); }
+  try{ const row=await ctCriarLink({id:al.id,nome:al.nome,telefone:al.telefone,plano:al.plano,valor:al.valor,plano_inicio:al.plano_inicio,prox_vencto:al.prox_vencto}); fecharModal(); ctMostrarLink(row); }
   catch(e){ if(b){ b.disabled=false; b.textContent='Gerar link'; } alert('Não foi possível gerar o link: '+e.message); }
 }
 // página Termos de aceite
@@ -8341,7 +8357,7 @@ async function navTermos(){
   set(RT_SPIN);
   try{
     const [al,ac,mo]=await Promise.all([
-      rtApi('alunos?select=id,nome,telefone,plano,valor,plano_inicio,plano_inicio_ok&status=eq.A&order=nome.asc&limit=500'),
+      rtApi('alunos?select=id,nome,telefone,plano,valor,prox_vencto,plano_inicio,plano_inicio_ok&status=eq.A&order=nome.asc&limit=500'),
       rtApi('termos_aceites?select=id,token,aluno_id,aluno_nome,telefone,plano,valor,plano_inicio,plano_fim,status,criado_em,criado_por,aceito_em,nome_digitado,aceita_regras,aceita_imagem,termo_versao&order=criado_em.desc&limit=2000'),
       rtApi('termos_modelo?select=*&order=versao.desc&limit=50')]);
     ctAlunos=al||[]; ctAceites=ac||[]; ctModelos=mo||[]; ctRender();
@@ -8376,7 +8392,7 @@ function ctRender(){
 }
 async function ctAluno(id){
   let a=ctAlunos.find(x=>x.id===id);
-  if(!a){ try{ const r=await rtApi(`alunos?id=eq.${id}&select=id,nome,telefone,plano,valor,plano_inicio,plano_inicio_ok&limit=1`); a=r&&r[0]; }catch(_){} }
+  if(!a){ try{ const r=await rtApi(`alunos?id=eq.${id}&select=id,nome,telefone,plano,valor,prox_vencto,plano_inicio,plano_inicio_ok&limit=1`); a=r&&r[0]; }catch(_){} }
   if(!a){ alert('Aluno não encontrado.'); return; }
   if(!ctAceites.some(r=>r.aluno_id===id)){ try{ const r=await rtApi(`termos_aceites?aluno_id=eq.${id}&select=id,token,aluno_id,aluno_nome,telefone,plano,valor,plano_inicio,plano_fim,status,criado_em,criado_por,aceito_em,nome_digitado,aceita_regras,aceita_imagem,termo_versao&order=criado_em.desc`); ctAceites=ctAceites.concat(r||[]).sort((x,y)=>String(y.criado_em).localeCompare(String(x.criado_em))); }catch(_){} }
   if(!ctModelos.length){ try{ await ctCarregarModelos(); }catch(_){} }
@@ -8405,11 +8421,19 @@ async function ctVer(rid){
     abrirModal(`<div class="mdt">Aceite de ${avE(rtPrimeiro(r.aluno_nome))}</div>
       <div class="rt-r"><span>Nome digitado</span><span>${avE(r.nome_digitado||'—')}</span></div>
       <div class="rt-r"><span>Data e hora</span><span>${r.aceito_em?avE(new Date(r.aceito_em).toLocaleString('pt-BR')):'—'}</span></div>
+      ${r.como_responsavel?'<div class="rt-r"><span>Aceitou como</span><span>Responsável legal</span></div>':''}
+      <div class="rt-r"><span>CPF</span><span>${avE(r.cpf||'—')}</span></div>
+      <div class="rt-r"><span>RG</span><span>${avE(r.rg||'—')}</span></div>
+      <div class="rt-r"><span>Estado civil</span><span>${avE(r.estado_civil||'—')}</span></div>
+      <div class="rt-r"><span>Endereço</span><span>${avE(r.endereco||'—')}</span></div>
+      <div class="rt-r"><span>Telefone</span><span>${avE(r.telefone||'—')}</span></div>
+      <div class="rt-r"><span>Forma de pagamento</span><span>${avE(r.forma_pagamento||'—')}</span></div>
+      <div class="rt-r"><span>Vencimento</span><span>${r.vencimento_dia?'todo dia '+r.vencimento_dia:'—'}</span></div>
       <div class="rt-r"><span>Uso de imagem</span><span>${r.aceita_imagem?'Autorizou':'Não autorizou'}</span></div>
       <div class="rt-r"><span>Versão do termo</span><span>${r.termo_versao||'—'}</span></div>
       <div style="font-size:12px;font-weight:700;color:var(--text-3);margin:14px 0 6px">Texto aceito</div>
       <div class="ct-box">${avE(r.termo_texto||'—')}</div>
-      <div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
+      <div class="mdf"><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${avE(ctLink(r.token))}">Abrir cópia para imprimir</a><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
   }catch(e){ alert('Não foi possível abrir: '+e.message); }
 }
 // editor do texto (só administrador)
@@ -8424,8 +8448,8 @@ function ctEditor(){
     <div class="pt" style="margin-top:6px">Texto do termo</div>
     <div class="rt-bx" style="font-size:13px;color:var(--text-2);line-height:1.55">
       Edite o texto abaixo. <b>## Título</b> cria um título e <b>- texto</b> cria um item de lista.<br>
-      Preenchem sozinhos: <b>{{nome}}</b> <b>{{plano}}</b> <b>{{valor}}</b> <b>{{inicio}}</b> <b>{{fim}}</b>.<br>
-      Tudo que estiver entre <b>[[ ]]</b> precisa ser trocado pela regra do estúdio. O botão Publicar só funciona quando não sobrar nenhum [[ ]].</div>
+      Preenchem sozinhos: <b>{{nome}}</b> <b>{{plano}}</b> <b>{{valor}}</b> <b>{{condicao}}</b> <b>{{inicio}}</b> <b>{{fim}}</b> <b>{{vencimento}}</b> <b>{{forma}}</b>.<br>
+      Se você escrever algo entre <b>[[ ]]</b> como lembrete, o botão Publicar só funciona depois de trocar por texto final.</div>
     <textarea class="ct-ta" id="ct_txt" spellcheck="true"></textarea>
     <div class="rt-ac">
       <button class="btn" onclick="ctPrevEditor()"><i class="ti ti-eye"></i> Pré-visualizar</button>
@@ -8436,7 +8460,7 @@ function ctEditor(){
 }
 function ctPrevEditor(){
   const t=document.getElementById('ct_txt').value;
-  const ex=ctVars(t,{nome:'Maria Silva',plano:'Semestral 2x',valor:rtMoeda(380),inicio:'10/12/2026',fim:'10/06/2027'});
+  const ex=ctVars(t,ctValores({aluno_nome:'Maria Silva',plano:'Semestral 2x',valor:380,plano_inicio:'2026-12-10',plano_fim:'2027-06-10',vencimento_dia:10,forma_pagamento:'Pix'}));
   abrirModal(`<div class="mdt">Pré-visualização</div><div class="ct-box" style="white-space:normal">${ctHtml(ex).replace(/\[\[([^\]]*)\]\]/g,'<mark>[[$1]]</mark>')}</div><div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
 }
 async function ctSalvarTexto(publicar){

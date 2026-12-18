@@ -66,6 +66,10 @@ input[type=range]{width:100%;margin:12px 0 2px;accent-color:var(--forest);height
 .cx{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--t1);margin:6px 0 4px;line-height:1.45}
 .cx input{width:24px;height:24px;margin-top:1px;flex:0 0 auto;accent-color:var(--forest)}
 .hint{font-size:13px;color:var(--t3);margin:6px 0 0}
+select,input[type=text],input[type=tel]{width:100%;font:inherit;font-size:16px;padding:13px 14px;border:1.5px solid var(--bd);border-radius:12px;background:#fff;color:var(--t1);-webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,#4A5E52 50%),linear-gradient(135deg,#4A5E52 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:38px}
+select:focus,input:focus{outline:none;border-color:var(--forest)}
+.yn.t3{grid-template-columns:repeat(3,1fr)}
 .copia{font:inherit;font-size:15px;font-weight:600;background:#fff;color:var(--forest);border:1.5px solid var(--forest);border-radius:14px;padding:14px;width:100%;margin-top:10px;cursor:pointer}
 details{margin-top:14px}
 summary{font-weight:600;color:var(--forest);cursor:pointer;padding:8px 0}
@@ -87,6 +91,26 @@ summary{font-weight:600;color:var(--forest);cursor:pointer;padding:8px 0}
 <div id="form" style="display:none">
   <div class="card res" id="resumo"><h2>Seu plano</h2></div>
   <div class="card termo" id="termo"></div>
+
+  <div class="card" id="dados">
+    <h2>Seus dados</h2>
+    <label for="ec">Estado civil *</label>
+    <select id="ec"><option value="">Escolha</option><option>Solteiro(a)</option><option>Casado(a)</option><option>União estável</option><option>Divorciado(a)</option><option>Viúvo(a)</option></select>
+    <label for="cpf">CPF *</label>
+    <input type="text" id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14">
+    <label for="rg">RG *</label>
+    <input type="text" id="rg" autocomplete="off">
+    <label for="end">Endereço completo *</label>
+    <input type="text" id="end" autocomplete="street-address" placeholder="Rua, número, bairro e cidade">
+    <label for="tel">Telefone (WhatsApp) *</label>
+    <input type="tel" id="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000">
+    <label class="cx" style="margin-top:16px"><input type="checkbox" id="resp"> Estou preenchendo como responsável legal do aluno</label>
+  </div>
+
+  <div class="card">
+    <h2>Forma de pagamento</h2>
+    <div class="yn t3" id="fp"><button type="button" data-v="Dinheiro">Dinheiro</button><button type="button" data-v="Cartão">Cartão</button><button type="button" data-v="Pix">Pix</button></div>
+  </div>
 
   <div class="card">
     <h2>Uso de imagem</h2>
@@ -121,7 +145,7 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const H={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY};
 const $=id=>document.getElementById(id);
 const tok=(new URLSearchParams(location.search).get('t')||'').trim();
-let row=null, mod=null, texto='', imagem=null;
+let row=null, mod=null, texto='', imagem=null, forma=null;
 
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const z=n=>String(n).padStart(2,'0');
@@ -130,9 +154,19 @@ const rBR=d=>d?z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear():'';
 const moeda=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const dur=p=>/^trimestral/i.test(p||'')?3:/^semestral/i.test(p||'')?6:/^anual/i.test(p||'')?12:0;
 function addM(d,n){ const r=new Date(d.getFullYear(),d.getMonth()+n,1); const u=new Date(r.getFullYear(),r.getMonth()+1,0).getDate(); r.setDate(Math.min(d.getDate(),u)); return r; }
-function valores(r){
+function condicao(plano,valor){
+  const v=Number(valor)||0, n=dur(plano), m=moeda(v);
+  if(n>1) return n+' parcelas de '+m+' (total: '+moeda(v*n)+')';
+  if(/^mensal/i.test(plano||'')) return m+' por mês (sem fidelidade)';
+  return m+' por mês';
+}
+function valores(r,extra){
   const i=isoD(r.plano_inicio), n=dur(r.plano), f=r.plano_fim?isoD(r.plano_fim):(i&&n?addM(i,n):null);
-  return {nome:r.aluno_nome||'',plano:r.plano||'a combinar',valor:r.valor!=null?moeda(r.valor):'a combinar',inicio:i?rBR(i):'a combinar',fim:f?rBR(f):(n?'a combinar':'sem data fixa (mês a mês)')};
+  return {nome:r.aluno_nome||'',plano:r.plano||'a combinar',valor:r.valor!=null?moeda(r.valor):'a combinar',
+    condicao:r.valor!=null?condicao(r.plano,r.valor):'a combinar',inicio:i?rBR(i):'a combinar',
+    fim:f?rBR(f):(n?'a combinar':'sem data fixa (mês a mês)'),
+    forma:(extra&&extra.forma)||r.forma_pagamento||'a escolher no campo "Forma de pagamento" abaixo',
+    vencimento:r.vencimento_dia?('todo dia '+r.vencimento_dia+' de cada mês'):'a combinar'};
 }
 const vars=(t,v)=>String(t||'').replace(/\{\{(\w+)\}\}/g,(m,k)=>v[k]!=null?v[k]:m);
 function htmlTermo(txt){
@@ -148,7 +182,7 @@ function htmlTermo(txt){
 }
 function resumoHtml(v,extra){
   const r=(a,b)=>'<div class="r"><span>'+a+'</span><span>'+esc(b)+'</span></div>';
-  return r('Aluna(o)',v.nome)+r('Plano',v.plano)+r('Valor mensal',v.valor)+r('Início',v.inicio)+r('Término',v.fim)+(extra||'');
+  return r('Aluna(o)',v.nome)+r('Plano',v.plano)+r('Valor',v.condicao)+r('Início',v.inicio)+r('Término',v.fim)+r('Vencimento',v.vencimento)+(extra||'');
 }
 function erro(t,m){ $('carr').style.display='none'; $('form').style.display='none'; $('feito').style.display='none'; $('erroT').textContent=t; $('erroM').textContent=m; $('erro').style.display='block'; }
 function mostrarFeito(r,agora){
@@ -157,9 +191,18 @@ function mostrarFeito(r,agora){
   $('feitoT').textContent=agora?'Termo aceito!':'Este termo já foi aceito';
   $('feitoS').textContent=agora?'Obrigada! Seu aceite foi registrado. Pode fechar esta página.':'O aceite foi registrado em '+quando.toLocaleDateString('pt-BR')+' às '+quando.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.';
   const v=valores(r), x=(a,b)=>'<div class="r"><span>'+a+'</span><span>'+esc(b)+'</span></div>';
-  $('feitoR').innerHTML='<h2>Resumo do aceite</h2>'+resumoHtml(v)+x('Aceito em',quando.toLocaleDateString('pt-BR')+' às '+quando.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))+x('Nome digitado',r.nome_digitado||'')+x('Uso de imagem',r.aceita_imagem?'Autorizado':'Não autorizado');
+  $('feitoR').innerHTML='<h2>Resumo do aceite</h2>'+resumoHtml(v)+x('Forma de pagamento',r.forma_pagamento||'')+
+    x('Aceito em',quando.toLocaleDateString('pt-BR')+' às '+quando.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))+
+    x(r.como_responsavel?'Responsável legal':'Nome digitado',r.nome_digitado||'')+x('CPF',r.cpf||'')+x('RG',r.rg||'')+x('Estado civil',r.estado_civil||'')+x('Endereço',r.endereco||'')+x('Telefone',r.telefone||'')+
+    x('Uso de imagem',r.aceita_imagem?'Autorizado':'Não autorizado');
   $('feitoTxt').innerHTML=htmlTermo(r.termo_texto||'');
   $('feito').style.display='block'; window.scrollTo(0,0);
+}
+function renderTexto(){ texto=vars(mod.texto,valores(row,{forma:forma})); $('termo').innerHTML=htmlTermo(texto); }
+function cpfOk(c){
+  c=String(c||'').replace(/\D/g,''); if(c.length!==11||/^(\d)\1{10}$/.test(c)) return false;
+  for(let t=9;t<11;t++){ let s=0; for(let i=0;i<t;i++) s+=+c[i]*(t+1-i); const d=(s*10%11)%10; if(d!==+c[t]) return false; }
+  return true;
 }
 async function init(){
   if(!/^[A-Za-z0-9_-]{16,80}$/.test(tok)) return erro('Link inválido','Peça um novo link ao LM Estúdio.');
@@ -174,18 +217,28 @@ async function init(){
     if(!m.ok) throw new Error('rede');
     const ml=await m.json();
     if(!ml.length||/\[\[/.test(ml[0].texto)) return erro('Termo indisponível','O estúdio ainda está finalizando o texto. Tente de novo mais tarde.');
-    mod=ml[0]; texto=vars(mod.texto,valores(row));
+    mod=ml[0]; renderTexto();
     $('resumo').innerHTML='<h2>Seu plano</h2>'+resumoHtml(valores(row));
-    $('termo').innerHTML=htmlTermo(texto);
+    $('tel').value=row.telefone||'';
     $('carr').style.display='none'; $('form').style.display='block';
   }catch(e){ erro('Não foi possível abrir','Verifique a internet e tente de novo.'); }
 }
+document.querySelectorAll('#fp button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#fp button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); forma=b.dataset.v; if(mod) renderTexto();
+});
+$('cpf').addEventListener('input',()=>{ let d=$('cpf').value.replace(/\D/g,'').slice(0,11); d=d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'); $('cpf').value=d; });
 document.querySelectorAll('#img button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#img button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); imagem=b.dataset.v==='1';
 });
 $('enviar').onclick=async()=>{
   const err=$('err'); err.style.display='none';
   const fail=m=>{ err.textContent=m; err.style.display='block'; err.scrollIntoView({block:'center'}); };
+  if(!$('ec').value) return fail('Escolha o estado civil.');
+  if(!cpfOk($('cpf').value)) return fail('Confira o CPF: ele não parece válido.');
+  if($('rg').value.trim().length<4) return fail('Preencha o RG.');
+  if($('end').value.trim().length<10) return fail('Preencha o endereço completo (rua, número, bairro e cidade).');
+  if($('tel').value.replace(/\D/g,'').length<10) return fail('Preencha o telefone com DDD.');
+  if(!forma) return fail('Escolha a forma de pagamento.');
   if(imagem===null) return fail('Escolha se autoriza ou não o uso de imagem.');
   if(!$('ok').checked) return fail('Marque a caixa dizendo que leu e aceita o termo.');
   const nome=$('nome').value.trim().replace(/\s+/g,' ');
@@ -194,13 +247,14 @@ $('enviar').onclick=async()=>{
   try{
     const r=await fetch(SB_URL+'/rest/v1/termos_aceites?token=eq.'+encodeURIComponent(tok)+'&status=eq.pendente',{method:'PATCH',
       headers:Object.assign({'Content-Type':'application/json','Prefer':'return=representation'},H),
-      body:JSON.stringify({status:'aceito',nome_digitado:nome,aceita_regras:true,aceita_imagem:imagem,termo_versao:mod.versao,termo_texto:texto,user_agent:navigator.userAgent.slice(0,300)})});
+      body:JSON.stringify({status:'aceito',nome_digitado:nome,aceita_regras:true,aceita_imagem:imagem,termo_versao:mod.versao,termo_texto:texto,user_agent:navigator.userAgent.slice(0,300),estado_civil:$('ec').value,cpf:$('cpf').value.replace(/\D/g,'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'),rg:$('rg').value.trim(),endereco:$('end').value.trim(),telefone:$('tel').value.trim(),forma_pagamento:forma,como_responsavel:$('resp').checked})});
     if(!r.ok) throw new Error('rede');
     const l=await r.json();
     if(!l.length){ b.disabled=false; b.textContent='Aceitar termo'; return fail('Este link já foi usado ou foi substituído. Peça um novo ao estúdio.'); }
     mostrarFeito(l[0],true);
   }catch(e){ b.disabled=false; b.textContent='Aceitar termo'; fail('Não foi possível enviar agora. Verifique a internet e tente de novo.'); }
 };
+window.addEventListener('beforeprint',()=>document.querySelectorAll('details').forEach(d=>d.open=true));
 init();
 </script>
 </body>
