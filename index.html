@@ -1004,6 +1004,8 @@ canvas.lm-confete{position:fixed;inset:0;width:100%;height:100%;pointer-events:n
 
     <!-- Gestão -->
     <div class="nsep">Estúdio</div>
+    <button class="ni" id="ni_renov" onclick="nav('renov')"><i class="ti ti-calendar-event"></i>Renovações</button>
+    <button class="ni" id="ni_termos" onclick="nav('termos')"><i class="ti ti-file-check"></i>Termos de aceite</button>
     <button class="ni" id="ni_gestao" onclick="nav('gestao')"><i class="ti ti-checklist"></i>Gestão da Semana</button>
     <button class="ni" id="ni_desafio" onclick="nav('desafio')"><i class="ti ti-trophy"></i>Desafio de Natal</button>
     <button class="ni" id="ni_avaliacoes" onclick="nav('avaliacoes')"><i class="ti ti-clipboard-heart"></i>Fichas Experimental</button>
@@ -1073,6 +1075,12 @@ canvas.lm-confete{position:fixed;inset:0;width:100%;height:100%;pointer-events:n
       </button>
       <button class="mob-menu-item" onclick="fecharMaisMobile();nav('logs')">
         <i class="ti ti-history"></i>Histórico
+      </button>
+      <button class="mob-menu-item" onclick="fecharMaisMobile();nav('renov')">
+        <i class="ti ti-calendar-event"></i>Renovações
+      </button>
+      <button class="mob-menu-item" onclick="fecharMaisMobile();nav('termos')">
+        <i class="ti ti-file-check"></i>Termos de aceite
       </button>
       <button class="mob-menu-item" onclick="fecharMaisMobile();nav('avaliacoes')">
         <i class="ti ti-clipboard-heart"></i>Fichas Experimental
@@ -1488,7 +1496,7 @@ function nav(p){
     l_dash:navLDash, l_vendas:navLVendas, l_estoque:navLEstoque,
     l_encomendas:navLEncomendas, l_clientes:navLClientes, l_entrada:navLEntrada,
     fin_geral:rFinGeral, logs:rLogs, gcal:rGcal,
-    ponto:navPonto, dre:navDRE, gestao:navGestao, desafio:navDesafio, avaliacoes:navAvaliacoes
+    ponto:navPonto, dre:navDRE, gestao:navGestao, desafio:navDesafio, avaliacoes:navAvaliacoes, renov:navRenov, termos:navTermos
   };
   if(fn[p]){
     try {
@@ -3256,7 +3264,7 @@ async function rHome(){
   } catch(e){}
 
   const base = alunosDB.length > 0
-    ? alunosDB.map(r=>({n:r.nome,s:r.status,v:parseFloat(r.valor)||0,pl:r.plano,pg:r.ultimo_pagto,px:r.prox_vencto,nasc:r.data_nascimento,tel:r.telefone}))
+    ? alunosDB.map(r=>({n:r.nome,s:r.status,v:parseFloat(r.valor)||0,pl:r.plano,pg:r.ultimo_pagto,px:r.prox_vencto,nasc:r.data_nascimento,tel:r.telefone,pi:r.plano_inicio}))
     : AL;
 
   const ativos = base.filter(a=>a.s==='A');
@@ -3270,6 +3278,7 @@ async function rHome(){
   }
 
   // ── ALERTAS DE VENCIMENTO ─────────────────────────────────
+  const renovAl = ativos.map(a=>{ const n=rtDur(a.pl), i=rtParseISO(a.pi); if(!n||!i) return null; return {n:a.n,dias:rtDias(rtAddMeses(i,n))}; }).filter(x=>x&&x.dias<=14).sort((x,y)=>x.dias-y.dias);
   const hoje3d = new Date(agora); hoje3d.setDate(hoje3d.getDate()+3);
   const vencendoHoje  = ativos.filter(a=>{ const d=parseData(a.px); return d&&d<=agora; });
   const vencendo3d    = ativos.filter(a=>{ const d=parseData(a.px); return d&&d>agora&&d<=hoje3d; });
@@ -3323,7 +3332,7 @@ async function rHome(){
   '</div></div>'+
 
   // ── ALERTAS (só Fernando) ─────────────────────────────────
-  (permH.verFinGeral && (vencendoHoje.length||vencendo3d.length||estoqueBaixo.length||anivHoje.length) ?
+  (permH.verFinGeral && (vencendoHoje.length||vencendo3d.length||estoqueBaixo.length||anivHoje.length||renovAl.length) ?
   '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px">'+
 
   // Aniversário hoje
@@ -3347,6 +3356,14 @@ async function rHome(){
   '<i class="ti ti-clock" style="font-size:22px;color:#E67E22;flex-shrink:0"></i>'+
   '<div><div style="font-size:13px;font-weight:600;color:#E67E22">'+vencendo3d.length+' vence(m) em até 3 dias</div>'+
   '<div style="font-size:12px;color:var(--text-2)">'+vencendo3d.slice(0,3).map(a=>a.n.split(' ')[0]+' ('+a.px+')').join(', ')+'</div></div>'+
+  '<i class="ti ti-chevron-right" style="margin-left:auto;color:var(--text-3)"></i></div>':'')+ 
+
+  // Planos encerrando
+  (renovAl.length?
+  '<div style="background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.35);border-radius:var(--r-md);padding:12px 16px;display:flex;align-items:center;gap:12px;cursor:pointer" onclick="nav(\'renov\')">'+
+  '<i class="ti ti-calendar-event" style="font-size:22px;color:var(--gold-dark);flex-shrink:0"></i>'+
+  '<div><div style="font-size:13px;font-weight:600;color:var(--gold-dark)">'+renovAl.length+' plano(s) encerrando ou encerrado(s)</div>'+
+  '<div style="font-size:12px;color:var(--text-2)">'+renovAl.slice(0,3).map(a=>a.n.split(' ')[0]+(a.dias<0?' (venceu)':' ('+a.dias+'d)')).join(', ')+(renovAl.length>3?' +mais':'')+'</div></div>'+
   '<i class="ti ti-chevron-right" style="margin-left:auto;color:var(--text-3)"></i></div>':'')+ 
 
   // Estoque baixo
@@ -3448,7 +3465,7 @@ async function navPAlunos(){
       .map(r=>({
         id:r.id, s:r.status, n:r.nome, tel:r.telefone,
         pl:r.plano, h:r.horario||'—', v:parseFloat(r.valor)||0,
-        pg:r.ultimo_pagto, px:r.prox_vencto
+        pg:r.ultimo_pagto, px:r.prox_vencto, pi:r.plano_inicio, pk:r.plano_inicio_ok
       }));
     // Locais: só os que o banco não conhece E não foram excluídos
     const localExtras = AL.filter(a=>
@@ -3513,6 +3530,7 @@ function verAlunoDetalhe(a){
     dr('Próx. vencimento',a.px&&a.px!=='parceria'?
       '<span style="color:'+(vencido(a.px)?'#C0392B':proxVencer(a.px)?'#E67E22':'#2D7A3A')+'">'+a.px+'</span>'
       :(a.px||'—'))+
+    rtLinhasAluno(a)+
     '</div>'+
 
     '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
@@ -3523,6 +3541,7 @@ function verAlunoDetalhe(a){
     (a.s==='P'?'<button class="btn btnb" onclick="alert(\'Agendar experimental!\')"><i class="ti ti-calendar-plus"></i> Agendar experimental</button>':'')+
     (a.s==='A'?'<button class="btn" onclick="pausarAluno()"><i class="ti ti-pause-circle"></i> Pausar aluno</button>':'')+
     (isPausado?'<button class="btn btnb" onclick="reativarAluno()"><i class="ti ti-player-play"></i> Reativar aluno</button>':'')+
+    (a.s==='A'&&a.id?'<button class="btn" onclick="ctAluno('+a.id+')"><i class="ti ti-file-check"></i> Termo de aceite</button>':'')+
     '<button class="btn" onclick="abrirEditarAluno()"><i class="ti ti-pencil"></i> Editar</button>'+
     '<button class="btn" style="color:#C0392B;border-color:rgba(192,57,43,.3)" onclick="excluirAluno()"><i class="ti ti-trash"></i> Excluir</button>'+
     '</div>'+
@@ -3565,10 +3584,8 @@ function abrirEditarAluno(){
     '</select></div>'+
     '<div><label class="fl">Valor R$</label><input class="fi" id="ea_val" type="number" value="'+(a.v||'')+'"></div>'+
     '</div>'+
-    '<label class="fl">Plano</label><select class="fi" id="ea_plano">'+
-      ['Mensal 1x','Mensal 2x','Mensal 3x','Semestral 1x','Semestral 2x','Semestral 3x','Anual 1x','Anual 2x','Anual 3x','Avulso','Parceria'].map(p=>
-        '<option'+(a.pl===p?' selected':'')+'>'+p+'</option>').join('')+
-    '</select>'+
+    '<label class="fl">Plano</label><select class="fi" id="ea_plano">'+rtOpcoesPlano(a.pl)+'</select>'+
+    '<label class="fl">Início do plano atual</label><input class="fi" id="ea_ini" type="date" value="'+esc(a.pi?String(a.pi).slice(0,10):'')+'">'+
     '<label class="fl">Horário(s)</label><input class="fi" id="ea_h" value="'+esc(a.h||'')+'">'+
     '<div class="fr2">'+
     '<div><label class="fl">Último pagto</label><input class="fi" id="ea_pg" value="'+esc(a.pg||'')+'" placeholder="dd/mm/aa"></div>'+
@@ -3597,7 +3614,9 @@ async function salvarEdicaoAluno(){
     horario:         document.getElementById('ea_h').value.trim()||null,
     ultimo_pagto:    document.getElementById('ea_pg').value.trim()||null,
     prox_vencto:     document.getElementById('ea_px').value.trim()||null,
+    plano_inicio:    document.getElementById('ea_ini').value||null,
   };
+  dados.plano_inicio_ok = dados.plano_inicio ? ((a.pi?String(a.pi).slice(0,10):'')!==dados.plano_inicio ? true : !!a.pk) : false;
 
   try {
     // Garante no banco e atualiza
@@ -3613,7 +3632,7 @@ async function salvarEdicaoAluno(){
     Object.assign(a, {
       n:a.n, tel:dados.telefone, s:dados.status,
       v:dados.valor, pl:dados.plano, h:dados.horario,
-      pg:dados.ultimo_pagto, px:dados.prox_vencto
+      pg:dados.ultimo_pagto, px:dados.prox_vencto, pi:dados.plano_inicio, pk:dados.plano_inicio_ok
     });
     // Atualiza nome se mudou
     if(dados.nome !== a.n){
@@ -4875,8 +4894,12 @@ async function salvarAluno(){
   const btn = document.querySelector('#mdl .btnb');
   if(btn){ btn.disabled=true; btn.textContent='Salvando…'; }
   try {
-    await sbInsert('alunos',{
-      status: document.getElementById('ca_status').value,
+    const stNovo = document.getElementById('ca_status').value;
+    const iniNovo = document.getElementById('ca_ini').value||null;
+    const insNovo = await sbInsert('alunos',{
+      status: stNovo,
+      plano_inicio: stNovo==='A'?iniNovo:null,
+      plano_inicio_ok: stNovo==='A'&&!!iniNovo,
       nome,
       telefone: document.getElementById('ca_tel').value.trim()||null,
       plano: document.getElementById('ca_plano').value,
@@ -4888,6 +4911,10 @@ async function salvarAluno(){
     await registrarLog('cadastrou aluno', 'alunos', 'Novo aluno: '+nome);
     fecharModal();
     navPAlunos();
+    const novoAl = insNovo && insNovo[0];
+    if(novoAl && novoAl.status==='A'){
+      setTimeout(()=>ctPosCadastro({id:novoAl.id,nome:novoAl.nome,telefone:novoAl.telefone,plano:novoAl.plano,valor:novoAl.valor,plano_inicio:novoAl.plano_inicio}),250);
+    }
   } catch(e){
     if(btn){ btn.disabled=false; btn.textContent='Salvar aluno'; }
     document.getElementById('ca_erro').textContent='Erro ao salvar: '+e.message;
@@ -5889,6 +5916,7 @@ function abrirCadAluno(){
       '<div><label class="fl">Próx. vencimento</label>'+
       '<input class="fi" id="ca_px" placeholder="dd/mm/aa"></div>'+
     '</div>'+
+    '<label class="fl">Início do plano</label><input class="fi" id="ca_ini" type="date" value="'+rtIso(rtHoje())+'">'+
     '<div id="ca_erro" style="color:#dc2626;font-size:12px;margin-bottom:8px;display:none">Preencha o nome do aluno.</div>'+
     '<div class="mdf">'+
       '<button class="btn" onclick="fecharModal()">Cancelar</button>'+
@@ -7967,6 +7995,465 @@ function avCopiar(){
 function avWhats(){
   const t='Oi! Para prepararmos bem a sua aula experimental no LM Estúdio, preencha essa ficha rapidinho (2 minutos): '+avLink();
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+}
+
+
+// ══════════════════════════════════════════════════════════
+// RENOVAÇÕES (fim do plano e pagamentos) + TERMOS DE ACEITE
+// ══════════════════════════════════════════════════════════
+const RT_PLANOS=['Mensal 1x','Mensal 2x','Mensal 3x','Trimestral 1x','Trimestral 2x','Semestral 1x','Semestral 2x','Semestral 3x','Anual 1x','Anual 2x','Anual 3x','Totalpass 1x','Totalpass 2x','Wellhub 1x','Wellhub 2x','Wellhub 3x','Avulso','Parceria','Permuta','Experimental'];
+function rtOpcoesPlano(atual){ const l=RT_PLANOS.slice(); if(atual&&l.indexOf(atual)<0) l.unshift(atual); return l.map(p=>'<option'+(p===atual?' selected':'')+'>'+avE(p)+'</option>').join(''); }
+function rtH(extra){ return Object.assign({'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},extra||{}); }
+async function rtApi(path,opt){
+  opt=opt||{};
+  const r=await fetchWithTimeout(`${SB_URL}/rest/v1/${path}`,{method:opt.method||'GET',headers:rtH(opt.headers),body:opt.body},20000);
+  if(!r||!r.ok) throw new Error(r?await r.text():'Sem conexão');
+  const t=await r.text(); return t?JSON.parse(t):null;
+}
+// ── datas ─────────────────────────────────────────────────
+function rtHoje(){ const h=new Date(); return new Date(h.getFullYear(),h.getMonth(),h.getDate()); }
+function rtParseISO(s){ if(!s) return null; const p=String(s).slice(0,10).split('-'); if(p.length<3) return null; const d=new Date(+p[0],+p[1]-1,+p[2]); return isNaN(d)?null:d; }
+function rtParseBR(s){ if(!s||s==='parceria') return null; const p=String(s).trim().split('/'); if(p.length<3) return null; let a=+p[2]; if(a<100) a+=2000; const d=new Date(a,+p[1]-1,+p[0]); return isNaN(d)?null:d; }
+function rtZ(n){ return String(n).padStart(2,'0'); }
+function rtIso(d){ return d.getFullYear()+'-'+rtZ(d.getMonth()+1)+'-'+rtZ(d.getDate()); }
+function rtBR(d){ return d?rtZ(d.getDate())+'/'+rtZ(d.getMonth()+1)+'/'+d.getFullYear():'—'; }
+function rtBRc(d){ return d?rtZ(d.getDate())+'/'+rtZ(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2):'—'; }
+function rtDias(d){ return Math.round((d-rtHoje())/86400000); }
+function rtAddMeses(d,n){ const r=new Date(d.getFullYear(),d.getMonth()+n,1); const ult=new Date(r.getFullYear(),r.getMonth()+1,0).getDate(); r.setDate(Math.min(d.getDate(),ult)); return r; }
+function rtDur(p){ p=p||''; return /^trimestral/i.test(p)?3:/^semestral/i.test(p)?6:/^anual/i.test(p)?12:0; }
+function rtFim(a){ const d=rtDur(a.plano), i=rtParseISO(a.plano_inicio); return d&&i?rtAddMeses(i,d):null; }
+function rtMoeda(v){ return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function rtPrimeiro(n){ return String(n||'').trim().split(/\s+/)[0]||''; }
+function rtZap(tel,txt){ window.open('https://wa.me/'+(tel?avFone(tel):'')+'?text='+encodeURIComponent(txt),'_blank'); }
+function rtSemPrazo(p){ return /^(parceria|permuta|experimental|avulso)/i.test(p||''); }
+
+// ── estilos compartilhados ────────────────────────────────
+const RT_CSS=`<style>
+.rt-seg{display:flex;background:var(--bg-2);border-radius:14px;padding:4px;margin:0 0 12px;gap:4px}
+.rt-seg button{flex:1;border:0;background:transparent;border-radius:11px;padding:10px 6px;font:600 13.5px var(--font);color:var(--text-2);cursor:pointer;min-height:40px}
+.rt-seg button.on{background:var(--white);color:var(--forest);box-shadow:var(--shadow-xs)}
+.rt-ch{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.rt-ch button{border:1px solid var(--border-md);background:var(--white);color:var(--text-2);border-radius:99px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--font);min-height:34px}
+.rt-ch button.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+.rt-g{font-size:12px;font-weight:700;color:var(--text-3);margin:14px 2px 8px;letter-spacing:.02em}
+.rt-c{display:flex;gap:12px;align-items:center;background:var(--white);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer;box-shadow:var(--shadow-xs)}
+.rt-c:active{background:var(--bg-2)}
+.rt-d{flex:0 0 auto;width:48px;height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;line-height:1}
+.rt-d small{font-size:9px;font-weight:600;opacity:.9;margin-top:2px}
+.rt-n{font-weight:700;font-size:14.5px;line-height:1.25}
+.rt-s{font-size:12px;color:var(--text-3);margin-top:2px}
+.rt-t{display:inline-block;background:var(--bg-2);border-radius:99px;padding:2px 9px;font-size:11px;font-weight:600;color:var(--text-2);margin:5px 5px 0 0}
+.rt-t.w{background:var(--warn-bg);color:var(--warn)}
+.rt-t.o{background:rgba(45,122,58,.12);color:#2D7A3A}
+.rt-r{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.rt-r span:first-child{color:var(--text-3);flex:0 0 40%}
+.rt-r span:last-child{text-align:right;font-weight:600}
+.rt-bx{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.rt-ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.rt-ac .btn{flex:1 1 140px;text-align:center;justify-content:center;text-decoration:none}
+.rt-vazio{text-align:center;padding:30px 16px;color:var(--text-3)}
+.ct-box{background:var(--bg-2);border-radius:12px;padding:12px;font-size:13px;line-height:1.5;white-space:pre-wrap;max-height:48vh;overflow:auto}
+.ct-ta{width:100%;min-height:58vh;font:16px/1.5 var(--font);padding:12px;border:1.5px solid var(--border-md);border-radius:12px;background:var(--white);color:var(--text-1);box-sizing:border-box}
+</style>`;
+const RT_SPIN='<div style="display:flex;align-items:center;justify-content:center;height:200px"><div style="width:28px;height:28px;border:3px solid var(--border-md);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite"></div></div>';
+
+// ══ RENOVAÇÕES ════════════════════════════════════════════
+let rtLista=[], rtVista='fim', rtFiltro='atencao', rtFiltroP='atrasados';
+const RT_SEL='alunos?select=id,nome,telefone,plano,valor,horario,ultimo_pagto,prox_vencto,plano_inicio,plano_inicio_ok&status=eq.A&order=nome.asc&limit=500';
+async function rtCarregar(){ rtLista=await rtApi(RT_SEL)||[]; }
+async function navRenov(){
+  set(RT_SPIN);
+  try{ await rtCarregar(); rtRender(); }
+  catch(e){ set('<div style="padding:32px;color:var(--err)">Erro ao carregar as renovações: '+avE(e.message)+'</div>'); }
+}
+function rtEnr(a){
+  const fim=rtFim(a), px=rtParseBR(a.prox_vencto);
+  return Object.assign({},a,{_fim:fim,_dias:fim?rtDias(fim):null,_px:px,_dpx:px?rtDias(px):null});
+}
+function rtAcha(id){ const a=rtLista.find(x=>x.id===id); return a?rtEnr(a):null; }
+function rtCorDias(d){ return d<0?'var(--err)':d<=7?'var(--warn)':d<=30?'var(--gold-dark)':'var(--ok)'; }
+function rtRender(){
+  const todos=rtLista.map(rtEnr);
+  const fimL=todos.filter(a=>a._fim).sort((a,b)=>a._dias-b._dias);
+  const pagL=todos.filter(a=>a._px).sort((a,b)=>a._dpx-b._dpx);
+  const semPx=todos.filter(a=>!a._px&&a.prox_vencto!=='parceria'&&!rtSemPrazo(a.plano)&&!/^(wellhub|totalpass)/i.test(a.plano||''));
+  const enc=fimL.filter(a=>a._dias<0).length, prox=fimL.filter(a=>a._dias>=0&&a._dias<=30).length;
+  const atr=pagL.filter(a=>a._dpx<0), atrTot=atr.reduce((s,a)=>s+(Number(a.valor)||0),0);
+  const confirmar=fimL.filter(a=>!a.plano_inicio_ok).length;
+  const chip=(l,f,cur,setter)=>`<button class="${cur===f?'on':''}" onclick="${setter}='${f}';rtRender()">${l}</button>`;
+  let h=RT_CSS;
+  if(rtVista==='fim'){
+    h+=lmHero({img:'medal',titulo:'Renovações',sub:fimL.length?`${enc} ${enc===1?'plano encerrado':'planos encerrados'} e ${prox} ${prox===1?'encerra':'encerram'} nos próximos 30 dias.`:'Cadastre o início dos planos para acompanhar os vencimentos.'});
+  } else {
+    h+=lmHero({img:'target',titulo:'Pagamentos a vencer',sub:atr.length?`${atr.length} ${atr.length===1?'mensalidade atrasada':'mensalidades atrasadas'} · ${rtMoeda(atrTot)}`:'Nenhuma mensalidade atrasada.'});
+  }
+  h+=`<div class="rt-seg"><button class="${rtVista==='fim'?'on':''}" onclick="rtVista='fim';rtRender()">Fim do plano</button><button class="${rtVista==='pag'?'on':''}" onclick="rtVista='pag';rtRender()">Pagamentos</button></div>`;
+  if(rtVista==='fim'){
+    h+=`<div class="rt-ch">${chip('Atenção ('+(enc+prox)+')','atencao',rtFiltro,'rtFiltro')}${chip('Confirmar datas ('+confirmar+')','confirmar',rtFiltro,'rtFiltro')}${chip('Todos ('+fimL.length+')','todos',rtFiltro,'rtFiltro')}</div>`;
+    let lista=fimL;
+    if(rtFiltro==='atencao') lista=fimL.filter(a=>a._dias<=30);
+    if(rtFiltro==='confirmar') lista=fimL.filter(a=>!a.plano_inicio_ok);
+    const grupos=[['Encerrados',a=>a._dias<0],['Esta semana',a=>a._dias>=0&&a._dias<=7],['Em até 30 dias',a=>a._dias>7&&a._dias<=30],['De 31 a 60 dias',a=>a._dias>30&&a._dias<=60],['Depois de 60 dias',a=>a._dias>60]];
+    if(!lista.length) h+=`<div class="rt-vazio"><img src="${IMG3D.medal}" alt="" style="height:84px;margin-bottom:10px"><div>${rtFiltro==='atencao'?'Nenhum plano encerrando em 30 dias.':rtFiltro==='confirmar'?'Todas as datas estão confirmadas.':'Nenhum plano com data de início.'}</div></div>`;
+    grupos.forEach(([t,f])=>{
+      const g=lista.filter(f); if(!g.length) return;
+      h+=`<div class="rt-g">${t} · ${g.length}</div>`;
+      g.forEach(a=>{
+        const d=a._dias, cor=rtCorDias(d);
+        h+=`<div class="rt-c" onclick="rtAbrir(${a.id})"><div class="rt-d" style="background:${cor}">${d<0?-d:d}<small>${d<0?'atrás':d===0?'hoje':d===1?'dia':'dias'}</small></div>
+          <div style="flex:1;min-width:0"><div class="rt-n">${avE(a.nome)}</div>
+          <div class="rt-s">${avE(a.plano)} · ${rtMoeda(a.valor)}/mês</div>
+          <div class="rt-s">${rtBRc(rtParseISO(a.plano_inicio))} → <b>${rtBRc(a._fim)}</b></div>
+          ${a.plano_inicio_ok?'':'<span class="rt-t w">data estimada</span>'}</div></div>`;
+      });
+    });
+    const sem=todos.filter(a=>rtDur(a.plano)&&!a.plano_inicio);
+    if(sem.length&&rtFiltro!=='atencao') h+=`<div class="rt-g">Sem data de início · ${sem.length}</div>`+sem.map(a=>`<div class="rt-c" onclick="rtAbrir(${a.id})"><div class="rt-d" style="background:var(--text-3)">?</div><div style="flex:1;min-width:0"><div class="rt-n">${avE(a.nome)}</div><div class="rt-s">${avE(a.plano)} · toque para informar o início</div></div></div>`).join('');
+  } else {
+    const hoje7=pagL.filter(a=>a._dpx>=0&&a._dpx<=7), mes=pagL.filter(a=>a._dpx>7&&a._dpx<=30);
+    h+=`<div class="rt-ch">${chip('Atrasadas ('+atr.length+')','atrasados',rtFiltroP,'rtFiltroP')}${chip('7 dias ('+hoje7.length+')','sete',rtFiltroP,'rtFiltroP')}${chip('30 dias ('+mes.length+')','trinta',rtFiltroP,'rtFiltroP')}${chip('Sem data ('+semPx.length+')','sem',rtFiltroP,'rtFiltroP')}</div>`;
+    const lista=rtFiltroP==='atrasados'?atr:rtFiltroP==='sete'?hoje7:rtFiltroP==='trinta'?mes:semPx;
+    if(!lista.length) h+=`<div class="rt-vazio"><img src="${IMG3D.tick}" alt="" style="height:84px;margin-bottom:10px"><div>Nada por aqui.</div></div>`;
+    lista.forEach(a=>{
+      const d=a._dpx;
+      h+=`<div class="rt-c" onclick="rtAbrirP(${a.id})"><div class="rt-d" style="background:${d==null?'var(--text-3)':rtCorDias(d)}">${d==null?'?':(d<0?-d:d)}<small>${d==null?'sem data':d<0?'atrás':d===0?'hoje':d===1?'dia':'dias'}</small></div>
+        <div style="flex:1;min-width:0"><div class="rt-n">${avE(a.nome)}</div>
+        <div class="rt-s">${avE(a.plano)} · ${rtMoeda(a.valor)}</div>
+        <div class="rt-s">${a._px?'Vence em <b>'+rtBRc(a._px)+'</b>':'Sem próximo vencimento'}${a.ultimo_pagto?' · último pagto '+avE(a.ultimo_pagto):''}</div></div></div>`;
+    });
+  }
+  set(h);
+}
+function rtZapFim(a){
+  const f=a._fim, d=a._dias;
+  const q=d<0?('encerrou em '+rtBR(f)):d===0?'termina hoje':('termina em '+rtBR(f));
+  return `Oi, ${rtPrimeiro(a.nome)}! Tudo bem? 😊\n\nSeu plano ${a.plano} aqui no LM Estúdio ${q}. Quer renovar para continuar com a gente? Me conta que eu já organizo tudo por aqui. 🤍`;
+}
+function rtZapPag(a){
+  const d=a._dpx, q=d<0?('venceu em '+rtBR(a._px)):d===0?'vence hoje':('vence em '+rtBR(a._px));
+  return `Oi, ${rtPrimeiro(a.nome)}! Tudo bem? 😊\n\nPassando para lembrar que a mensalidade do Pilates (${rtMoeda(a.valor)}) ${q}. Qualquer dúvida é só me chamar! 🤍`;
+}
+function rtAbrir(id){
+  const a=rtAcha(id); if(!a) return;
+  const ini=rtParseISO(a.plano_inicio), d=a._dias;
+  const row=(l,v)=>`<div class="rt-r"><span>${l}</span><span>${v}</span></div>`;
+  abrirModal(`<div class="mdt">${avE(a.nome)}</div>
+    ${row('Plano',avE(a.plano)+' · '+rtMoeda(a.valor)+'/mês')}
+    ${row('Início do plano',ini?rtBR(ini)+(a.plano_inicio_ok?'':' <span class="rt-t w" style="margin:0">estimada</span>'):'Não informado')}
+    ${row('Fim do plano',a._fim?'<span style="color:'+rtCorDias(d)+'">'+rtBR(a._fim)+'</span>':'—')}
+    ${a._fim?row('Situação',d<0?'Encerrado há '+(-d)+(d===-1?' dia':' dias'):d===0?'Termina hoje':'Faltam '+d+(d===1?' dia':' dias')):''}
+    ${row('Próx. pagamento',a._px?rtBR(a._px):'—')}${row('Último pagamento',avE(a.ultimo_pagto||'—'))}
+    <div class="rt-ac">
+      ${a._fim&&a.telefone?`<button class="btn btnb" onclick="rtZap('${a.telefone.replace(/'/g,'')}',rtZapFim(rtAcha(${a.id})))"><i class="ti ti-brand-whatsapp"></i> Avisar renovação</button>`:''}
+      <button class="btn btnb" onclick="rtRenovar(${a.id})"><i class="ti ti-refresh"></i> Renovar plano</button>
+      <button class="btn" onclick="rtEditarInicio(${a.id})"><i class="ti ti-calendar"></i> ${ini?'Alterar início':'Informar início'}</button>
+      ${ini&&!a.plano_inicio_ok?`<button class="btn" onclick="rtConfirmar(${a.id})"><i class="ti ti-check"></i> Confirmar data</button>`:''}
+      <button class="btn" onclick="fecharModal();ctAluno(${a.id})"><i class="ti ti-file-check"></i> Termo de aceite</button>
+    </div>`);
+}
+function rtAbrirP(id){
+  const a=rtAcha(id); if(!a) return;
+  const d=a._dpx;
+  const row=(l,v)=>`<div class="rt-r"><span>${l}</span><span>${v}</span></div>`;
+  abrirModal(`<div class="mdt">${avE(a.nome)}</div>
+    ${row('Plano',avE(a.plano)+' · '+rtMoeda(a.valor))}
+    ${row('Vencimento',a._px?'<span style="color:'+rtCorDias(d)+'">'+rtBR(a._px)+'</span>':'—')}
+    ${a._px?row('Situação',d<0?'Atrasada há '+(-d)+(d===-1?' dia':' dias'):d===0?'Vence hoje':'Faltam '+d+(d===1?' dia':' dias')):''}
+    ${row('Último pagamento',avE(a.ultimo_pagto||'—'))}
+    <div class="rt-ac">
+      ${a._px&&a.telefone?`<button class="btn btnb" onclick="rtZap('${a.telefone.replace(/'/g,'')}',rtZapPag(rtAcha(${a.id})))"><i class="ti ti-brand-whatsapp"></i> Lembrar pagamento</button>`:''}
+      <button class="btn btnb" onclick="rtPagar(${a.id})"><i class="ti ti-cash"></i> Registrar pagamento</button>
+    </div>`);
+}
+function rtPagar(id){ const a=rtAcha(id); if(!a) return; fecharModal(); abrirPagPilates(a.nome,Number(a.valor)||0); }
+async function rtSalvarAluno(id,dados,log){
+  await rtApi(`alunos?id=eq.${id}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(dados)});
+  if(log) { try{ await registrarLog(log[0],'alunos',log[1]); }catch(_){} }
+}
+async function rtConfirmar(id){
+  try{ await rtSalvarAluno(id,{plano_inicio_ok:true},['confirmou início do plano',(rtAcha(id)||{}).nome||'']); fecharModal(); await rtCarregar(); rtRender(); }
+  catch(e){ alert('Não foi possível salvar: '+e.message); }
+}
+function rtEditarInicio(id){
+  const a=rtAcha(id); if(!a) return;
+  abrirModal(`<div class="mdt">Início do plano — ${avE(rtPrimeiro(a.nome))}</div>
+    <div style="font-size:13px;color:var(--text-3);margin:-4px 0 10px">${avE(a.plano)}${rtDur(a.plano)?' · dura '+rtDur(a.plano)+' meses':' · sem prazo fixo'}</div>
+    <label class="fl">Data em que o plano atual começou</label>
+    <input class="fi" id="ri_d" type="date" value="${a.plano_inicio?avE(String(a.plano_inicio).slice(0,10)):''}">
+    <div id="ri_fim" style="font-size:13px;color:var(--text-2);margin-top:8px"></div>
+    <div class="mdf"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn btnb" id="ri_b" onclick="rtSalvarInicio(${a.id})"><i class="ti ti-check"></i> Salvar</button></div>`);
+  const el=document.getElementById('ri_d'), up=()=>{ const i=rtParseISO(el.value), n=rtDur(a.plano); document.getElementById('ri_fim').textContent=i&&n?'O plano termina em '+rtBR(rtAddMeses(i,n))+'.':''; };
+  el.oninput=up; el.onchange=up; up();
+}
+async function rtSalvarInicio(id){
+  const v=document.getElementById('ri_d').value; if(!v){ alert('Escolha a data.'); return; }
+  const b=document.getElementById('ri_b'); b.disabled=true;
+  try{ await rtSalvarAluno(id,{plano_inicio:v,plano_inicio_ok:true},['alterou início do plano',((rtAcha(id)||{}).nome||'')+' — '+rtBR(rtParseISO(v))]); fecharModal(); await rtCarregar(); rtRender(); }
+  catch(e){ b.disabled=false; alert('Não foi possível salvar: '+e.message); }
+}
+function rtRenovar(id){
+  const a=rtAcha(id); if(!a) return;
+  const hoje=rtHoje(), sug=a._fim&&a._fim>=hoje?a._fim:hoje;
+  abrirModal(`<div class="mdt">Renovar plano — ${avE(rtPrimeiro(a.nome))}</div>
+    <label class="fl">Plano</label><select class="fi" id="rn_pl">${rtOpcoesPlano(a.plano)}</select>
+    <div class="fr2">
+      <div><label class="fl">Valor mensal (R$)</label><input class="fi" id="rn_v" type="number" value="${Number(a.valor)||''}"></div>
+      <div><label class="fl">Início da nova vigência</label><input class="fi" id="rn_i" type="date" value="${rtIso(sug)}"></div>
+    </div>
+    <div id="rn_fim" style="font-size:13px;color:var(--text-2);margin:8px 0"></div>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--text-2);margin:10px 0"><input type="checkbox" id="rn_t" checked style="width:22px;height:22px;flex:0 0 auto"> Gerar o link do termo de aceite para a nova vigência</label>
+    <div class="mdf"><button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn btnb" id="rn_b" onclick="rtSalvarRenovacao(${a.id})"><i class="ti ti-check"></i> Renovar</button></div>`);
+  const up=()=>{ const i=rtParseISO(document.getElementById('rn_i').value), n=rtDur(document.getElementById('rn_pl').value); document.getElementById('rn_fim').textContent=i&&n?'A nova vigência termina em '+rtBR(rtAddMeses(i,n))+'.':(n?'':'Este plano não tem prazo fixo de término.'); };
+  ['rn_i','rn_pl'].forEach(k=>{ const e=document.getElementById(k); e.oninput=up; e.onchange=up; }); up();
+}
+async function rtSalvarRenovacao(id){
+  const a=rtAcha(id); if(!a) return;
+  const plano=document.getElementById('rn_pl').value, valor=parseFloat(document.getElementById('rn_v').value)||0, ini=document.getElementById('rn_i').value;
+  if(!ini){ alert('Escolha a data de início.'); return; }
+  const gerar=document.getElementById('rn_t').checked, b=document.getElementById('rn_b'); b.disabled=true; b.textContent='Salvando…';
+  try{
+    await rtSalvarAluno(id,{plano,valor,plano_inicio:ini,plano_inicio_ok:true},['renovou plano',a.nome+' — '+plano+' a partir de '+rtBR(rtParseISO(ini))]);
+    let row=null;
+    if(gerar){ if(await ctPublicado()) row=await ctCriarLink({id:a.id,nome:a.nome,telefone:a.telefone,plano,valor,plano_inicio:ini}); }
+    fecharModal(); await rtCarregar(); rtRender();
+    if(row) ctMostrarLink(row);
+    else if(gerar) alert('Plano renovado. O termo ainda não foi publicado, então o link não foi gerado. Publique o texto na aba Termos de aceite.');
+  }catch(e){ b.disabled=false; b.textContent='Renovar'; alert('Não foi possível renovar: '+e.message); }
+}
+// linhas e botão na ficha do aluno
+function rtLinhasAluno(a){
+  const i=rtParseISO(a.pi), n=rtDur(a.pl); if(!n&&!i) return '';
+  const fim=i&&n?rtAddMeses(i,n):null, d=fim?rtDias(fim):null;
+  return dr('Início do plano',i?rtBR(i)+(a.pk?'':' <span style="font-size:11px;color:var(--warn)">(estimada)</span>'):'—')+
+    (n?dr('Fim do plano',fim?'<span style="color:'+rtCorDias(d)+'">'+rtBR(fim)+(d<0?' (encerrado)':d<=30?' (faltam '+d+' d)':'')+'</span>':'—'):'');
+}
+
+// ══ TERMOS DE ACEITE ══════════════════════════════════════
+const CT_TEXTO_PADRAO=[
+'## 1. Seu plano',
+'- Aluna(o): {{nome}}',
+'- Plano: {{plano}}',
+'- Valor mensal: {{valor}}',
+'- Início do plano: {{inicio}}',
+'- Término do plano: {{fim}}',
+'',
+'## 2. Vencimento e renovação',
+'- O plano vale até a data de término informada acima.',
+'- Avisaremos você com antecedência para combinar a renovação.',
+'- Depois do término, você pode contratar um novo plano com o estúdio, nas condições e valores vigentes na data.',
+'- [[Se o plano renova sozinho, explique aqui como funciona e como cancelar. Se não renova, apague esta linha.]]',
+'',
+'## 3. Pagamento',
+'- A mensalidade vence todo dia [[dia do vencimento]] ou na data combinada com o estúdio.',
+'- [[Regra para atraso no pagamento, se houver.]]',
+'',
+'## 4. Reposição de aulas',
+'- Aula desmarcada com pelo menos [[número]] horas de antecedência pode ser reposta em até [[prazo, por exemplo 30 dias]].',
+'- [[Regra para falta sem aviso ou aviso fora do prazo.]]',
+'- [[Regra para feriados, recesso e aulas canceladas pelo estúdio.]]',
+'',
+'## 5. Saúde e segurança',
+'- Informei ao estúdio minhas condições de saúde, lesões e limitações, e vou avisar se algo mudar.',
+'- Posso interromper qualquer exercício se sentir dor ou desconforto e vou avisar a instrutora.',
+'- [[Exigência de atestado ou liberação médica, se o estúdio pedir.]]',
+'',
+'## 6. Uso de imagem',
+'Nesta página você escolhe, em um campo separado, se autoriza ou não o uso da sua imagem (fotos e vídeos das aulas) nas redes sociais e nos materiais de divulgação do LM Estúdio. A sua escolha não muda o seu plano nem o seu atendimento. Você pode mudar de ideia a qualquer momento avisando o estúdio.',
+'',
+'## 7. Dados pessoais',
+'Seus dados (nome, telefone, informações de saúde e de pagamento) são usados para atendimento, cobrança e organização das aulas. Não são compartilhados com terceiros, exceto quando a lei exigir. Você pode pedir acesso, correção ou exclusão dos seus dados ao estúdio.',
+'',
+'## 8. Aceite eletrônico',
+'Ao marcar a caixa de aceite e confirmar, você concorda com este termo. Registramos a data, a hora e o nome digitado como comprovante.'
+].join('\n');
+function ctVars(txt,v){ return String(txt||'').replace(/\{\{(\w+)\}\}/g,(m,k)=>v[k]!=null?v[k]:m); }
+function ctHtml(txt){
+  const out=[]; let ul=false; const cl=()=>{ if(ul){ out.push('</ul>'); ul=false; } };
+  String(txt||'').split('\n').forEach(l=>{
+    l=l.replace(/\s+$/,'');
+    if(/^##\s+/.test(l)){ cl(); out.push('<h3>'+avE(l.replace(/^##\s+/,''))+'</h3>'); }
+    else if(/^-\s+/.test(l)){ if(!ul){ out.push('<ul>'); ul=true; } out.push('<li>'+avE(l.replace(/^-\s+/,''))+'</li>'); }
+    else if(!l.trim()){ cl(); }
+    else { cl(); out.push('<p>'+avE(l)+'</p>'); }
+  });
+  cl(); return out.join('');
+}
+function ctValores(r){
+  const i=rtParseISO(r.plano_inicio), n=rtDur(r.plano), f=r.plano_fim?rtParseISO(r.plano_fim):(i&&n?rtAddMeses(i,n):null);
+  return {nome:r.aluno_nome||r.nome||'',plano:r.plano||'a combinar',valor:r.valor!=null?rtMoeda(r.valor):'a combinar',inicio:i?rtBR(i):'a combinar',
+    fim:f?rtBR(f):(n?'a combinar':'sem data fixa (mês a mês)')};
+}
+function ctLink(tok){ return location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/,'')+'contrato.html?t='+tok; }
+function ctToken(){
+  const a=new Uint8Array(15);
+  if(window.crypto&&crypto.getRandomValues) crypto.getRandomValues(a); else for(let i=0;i<a.length;i++) a[i]=Math.floor(Math.random()*256);
+  return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+}
+let ctModelos=[], ctAceites=[], ctAlunos=[], ctFiltro='pend';
+async function ctCarregarModelos(){ ctModelos=await rtApi('termos_modelo?select=*&order=versao.desc&limit=50')||[]; }
+function ctPub(){ return ctModelos.find(m=>m.publicado)||null; }
+async function ctPublicado(){ try{ await ctCarregarModelos(); }catch(_){} return !!ctPub(); }
+async function ctCriarLink(al){
+  const n=rtDur(al.plano), i=rtParseISO(al.plano_inicio), fim=i&&n?rtAddMeses(i,n):null;
+  await rtApi(`termos_aceites?aluno_id=eq.${al.id}&status=eq.pendente`,{method:'PATCH',body:JSON.stringify({status:'cancelado'})});
+  const r=await rtApi('termos_aceites',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({
+    token:ctToken(),aluno_id:al.id,aluno_nome:al.nome,telefone:al.telefone||null,plano:al.plano||null,valor:Number(al.valor)||0,
+    plano_inicio:al.plano_inicio||null,plano_fim:fim?rtIso(fim):null,criado_por:usuarioAtual?.nome||null})});
+  try{ await registrarLog('gerou termo de aceite','termos_aceites',al.nome); }catch(_){}
+  return r[0];
+}
+function ctZapTexto(row){
+  return `Oi, ${rtPrimeiro(row.aluno_nome)}! Tudo bem? 😊\n\nPara finalizar sua matrícula no LM Estúdio, preciso que você leia e aceite o termo com as regras do estúdio (reposição de aulas, vencimento do plano e uso de imagem). Leva 1 minuto:\n${ctLink(row.token)}`;
+}
+function ctCopiar(tok){
+  const l=ctLink(tok);
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(l).then(()=>alert('Link copiado!'),()=>prompt('Copie o link:',l));
+  else prompt('Copie o link:',l);
+}
+function ctMostrarLink(row){
+  window._ctRow=row;
+  abrirModal(`<div class="mdt">Termo de ${avE(rtPrimeiro(row.aluno_nome))}</div>
+    <div style="font-size:13.5px;color:var(--text-2);margin:-4px 0 10px">Link pronto. Envie para a aluna aceitar pelo celular.</div>
+    <div class="rt-bx" style="word-break:break-all;font-size:12.5px;color:var(--text-2)">${avE(ctLink(row.token))}</div>
+    <div class="rt-ac">
+      <button class="btn btnb" onclick="rtZap(window._ctRow.telefone,ctZapTexto(window._ctRow))"><i class="ti ti-brand-whatsapp"></i> Enviar por WhatsApp</button>
+      <button class="btn" onclick="ctCopiar(window._ctRow.token)"><i class="ti ti-copy"></i> Copiar link</button>
+    </div>
+    <div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
+}
+// depois de cadastrar um aluno novo
+async function ctPosCadastro(al){
+  const pub=await ctPublicado();
+  abrirModal(`<div class="mdt">Aluno cadastrado</div>
+    <div style="font-size:14px;color:var(--text-2);margin:-2px 0 12px">${avE(al.nome)} já está no sistema. Quer enviar agora o termo de aceite (regras, vencimento do plano e uso de imagem)?</div>
+    ${pub?'':'<div class="rt-bx" style="font-size:13px;color:var(--warn)">O texto do termo ainda não foi publicado. Publique na aba Termos de aceite antes de enviar.</div>'}
+    <div class="mdf"><button class="btn" onclick="fecharModal()">Depois</button>
+    ${pub?`<button class="btn btnb" id="ctp_b" onclick="ctPosCadastroGerar()"><i class="ti ti-file-check"></i> Gerar link</button>`:`<button class="btn btnb" onclick="fecharModal();nav('termos')">Abrir Termos</button>`}</div>`);
+  window._ctNovo=al;
+}
+async function ctPosCadastroGerar(){
+  const al=window._ctNovo; if(!al) return; const b=document.getElementById('ctp_b'); if(b){ b.disabled=true; b.textContent='Gerando…'; }
+  try{ const row=await ctCriarLink({id:al.id,nome:al.nome,telefone:al.telefone,plano:al.plano,valor:al.valor,plano_inicio:al.plano_inicio}); fecharModal(); ctMostrarLink(row); }
+  catch(e){ if(b){ b.disabled=false; b.textContent='Gerar link'; } alert('Não foi possível gerar o link: '+e.message); }
+}
+// página Termos de aceite
+async function navTermos(){
+  set(RT_SPIN);
+  try{
+    const [al,ac,mo]=await Promise.all([
+      rtApi('alunos?select=id,nome,telefone,plano,valor,plano_inicio,plano_inicio_ok&status=eq.A&order=nome.asc&limit=500'),
+      rtApi('termos_aceites?select=id,token,aluno_id,aluno_nome,telefone,plano,valor,plano_inicio,plano_fim,status,criado_em,criado_por,aceito_em,nome_digitado,aceita_regras,aceita_imagem,termo_versao&order=criado_em.desc&limit=2000'),
+      rtApi('termos_modelo?select=*&order=versao.desc&limit=50')]);
+    ctAlunos=al||[]; ctAceites=ac||[]; ctModelos=mo||[]; ctRender();
+  }catch(e){ set('<div style="padding:32px;color:var(--err)">Erro ao carregar os termos: '+avE(e.message)+'</div>'); }
+}
+function ctLinhas(aid){ return ctAceites.filter(r=>r.aluno_id===aid&&r.status!=='cancelado'); }
+function ctStatus(aid){
+  const l=ctLinhas(aid); if(!l.length) return {k:'sem',r:null,ok:null};
+  return {k:l[0].status==='aceito'?'ok':'pend',r:l[0],ok:l.find(x=>x.status==='aceito')||null};
+}
+function ctRender(){
+  const pub=ctPub(), draft=ctModelos[0]&&(!pub||ctModelos[0].versao>pub.versao)?ctModelos[0]:null;
+  const st=ctAlunos.map(a=>Object.assign({a},ctStatus(a.id)));
+  const aceitos=st.filter(x=>x.k==='ok').length, pend=st.filter(x=>x.k!=='ok').length;
+  const chip=(l,f)=>`<button class="${ctFiltro===f?'on':''}" onclick="ctFiltro='${f}';ctRender()">${l}</button>`;
+  let h=RT_CSS+lmHero({img:'tick',titulo:'Termos de aceite',sub:ctAlunos.length?`${aceitos} de ${ctAlunos.length} alunos ativos já aceitaram.`:'Nenhum aluno ativo.',pct:ctAlunos.length?Math.round(aceitos/ctAlunos.length*100):0,esq:'Aceitos',dir:aceitos+'/'+ctAlunos.length});
+  h+=`<div class="rt-bx" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+    <div style="min-width:0"><div style="font-weight:700;font-size:14px">${pub?'Texto publicado · versão '+pub.versao:'Texto ainda não publicado'}</div>
+    <div style="font-size:12.5px;color:${pub?'var(--text-3)':'var(--warn)'}">${pub?(draft?'Existe um rascunho mais novo (versão '+draft.versao+').':'É o texto que as alunas veem ao abrir o link.'):'Revise o texto e publique antes de gerar links.'}</div></div>
+    <button class="btn ${pub?'':'btnb'}" onclick="${gIsAdmin()?'ctEditor()':'ctPreview()'}">${gIsAdmin()?(pub?'Editar texto':'Revisar e publicar'):'Ver texto'}</button></div>`;
+  h+=`<div class="rt-ch">${chip('Pendentes ('+pend+')','pend')}${chip('Aceitos ('+aceitos+')','ok')}${chip('Todos ('+st.length+')','todos')}</div>`;
+  const lista=st.filter(x=>ctFiltro==='todos'||(ctFiltro==='ok'?x.k==='ok':x.k!=='ok'));
+  if(!lista.length) h+=`<div class="rt-vazio"><img src="${IMG3D.tick}" alt="" style="height:84px;margin-bottom:10px"><div>${ctFiltro==='pend'?'Todos os alunos ativos já aceitaram o termo.':'Nenhum aluno nesse filtro.'}</div></div>`;
+  lista.forEach(x=>{
+    const a=x.a, cor=x.k==='ok'?'var(--ok)':x.k==='pend'?'var(--warn)':'var(--text-3)';
+    const tx=x.k==='ok'?'Aceito em '+avData(x.r.aceito_em):x.k==='pend'?'Link enviado em '+avData(x.r.criado_em)+', aguardando':'Sem termo';
+    h+=`<div class="rt-c" onclick="ctAluno(${a.id})"><div class="rt-d" style="background:${cor};font-size:20px">${x.k==='ok'?'✓':x.k==='pend'?'…':'–'}</div>
+      <div style="flex:1;min-width:0"><div class="rt-n">${avE(a.nome)}</div><div class="rt-s">${avE(a.plano||'')}</div><div class="rt-s" style="color:${cor}">${tx}</div>
+      ${x.k==='pend'&&x.ok?'<span class="rt-t o">já aceitou antes ('+avData(x.ok.aceito_em).slice(0,5)+')</span>':''}</div></div>`;
+  });
+  set(h);
+}
+async function ctAluno(id){
+  let a=ctAlunos.find(x=>x.id===id);
+  if(!a){ try{ const r=await rtApi(`alunos?id=eq.${id}&select=id,nome,telefone,plano,valor,plano_inicio,plano_inicio_ok&limit=1`); a=r&&r[0]; }catch(_){} }
+  if(!a){ alert('Aluno não encontrado.'); return; }
+  if(!ctAceites.some(r=>r.aluno_id===id)){ try{ const r=await rtApi(`termos_aceites?aluno_id=eq.${id}&select=id,token,aluno_id,aluno_nome,telefone,plano,valor,plano_inicio,plano_fim,status,criado_em,criado_por,aceito_em,nome_digitado,aceita_regras,aceita_imagem,termo_versao&order=criado_em.desc`); ctAceites=ctAceites.concat(r||[]).sort((x,y)=>String(y.criado_em).localeCompare(String(x.criado_em))); }catch(_){} }
+  if(!ctModelos.length){ try{ await ctCarregarModelos(); }catch(_){} }
+  const s=ctStatus(id), pub=ctPub();
+  window._ctAluno=a;
+  const txt=s.k==='ok'?`Aceito em ${avData(s.r.aceito_em)}`:s.k==='pend'?`Link gerado em ${avData(s.r.criado_em)}. Ainda não aceitou.`:'Ainda não existe termo para este aluno.';
+  abrirModal(`<div class="mdt">${avE(a.nome)}</div>
+    <div class="rt-bx" style="font-size:14px"><b>Termo de aceite</b><div style="color:var(--text-2);margin-top:4px">${txt}</div>
+    ${s.k==='ok'?`<div style="color:var(--text-3);font-size:12.5px;margin-top:4px">Uso de imagem: ${s.r.aceita_imagem?'autorizou':'não autorizou'} · versão ${s.r.termo_versao||'—'}</div>`:''}</div>
+    ${pub?'':'<div class="rt-bx" style="font-size:13px;color:var(--warn)">O texto do termo ainda não foi publicado. Publique antes de gerar links.</div>'}
+    <div class="rt-ac">
+      ${s.k==='pend'?`<button class="btn btnb" onclick="rtZap(window._ctAluno.telefone,ctZapTexto(ctStatus(${id}).r))"><i class="ti ti-brand-whatsapp"></i> Enviar por WhatsApp</button><button class="btn" onclick="ctCopiar(ctStatus(${id}).r.token)"><i class="ti ti-copy"></i> Copiar link</button>`:''}
+      ${s.k==='ok'?`<button class="btn btnb" onclick="ctVer(${s.r.id})"><i class="ti ti-eye"></i> Ver aceite</button>`:''}
+      ${pub?`<button class="btn ${s.k==='sem'?'btnb':''}" onclick="ctGerar(${id})"><i class="ti ti-link"></i> ${s.k==='sem'?'Gerar link':'Gerar link novo'}</button>`:(gIsAdmin()?`<button class="btn btnb" onclick="fecharModal();ctEditor()">Revisar e publicar</button>`:'')}
+    </div><div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
+}
+async function ctGerar(id){
+  const a=window._ctAluno&&window._ctAluno.id===id?window._ctAluno:ctAlunos.find(x=>x.id===id); if(!a) return;
+  if(ctStatus(id).k==='pend'&&!confirm('Já existe um link aguardando aceite. Gerar um novo cancela o anterior. Continuar?')) return;
+  try{ const row=await ctCriarLink(a); ctAceites.unshift(row); fecharModal(); if(pg==='termos') ctRender(); ctMostrarLink(row); }
+  catch(e){ alert('Não foi possível gerar o link: '+e.message); }
+}
+async function ctVer(rid){
+  try{
+    const r=(await rtApi(`termos_aceites?id=eq.${rid}&select=*&limit=1`))[0]; if(!r) throw new Error('Registro não encontrado');
+    abrirModal(`<div class="mdt">Aceite de ${avE(rtPrimeiro(r.aluno_nome))}</div>
+      <div class="rt-r"><span>Nome digitado</span><span>${avE(r.nome_digitado||'—')}</span></div>
+      <div class="rt-r"><span>Data e hora</span><span>${r.aceito_em?avE(new Date(r.aceito_em).toLocaleString('pt-BR')):'—'}</span></div>
+      <div class="rt-r"><span>Uso de imagem</span><span>${r.aceita_imagem?'Autorizou':'Não autorizou'}</span></div>
+      <div class="rt-r"><span>Versão do termo</span><span>${r.termo_versao||'—'}</span></div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-3);margin:14px 0 6px">Texto aceito</div>
+      <div class="ct-box">${avE(r.termo_texto||'—')}</div>
+      <div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
+  }catch(e){ alert('Não foi possível abrir: '+e.message); }
+}
+// editor do texto (só administrador)
+function ctPreview(){
+  const m=ctPub(); if(!m){ alert('O texto ainda não foi publicado.'); return; }
+  abrirModal(`<div class="mdt">Texto do termo · versão ${m.versao}</div><div class="ct-box" style="white-space:normal">${ctHtml(m.texto)}</div><div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
+}
+function ctEditor(){
+  if(!gIsAdmin()){ alert('Só o administrador edita o texto do termo.'); return; }
+  const base=ctModelos[0], txt=base?base.texto:CT_TEXTO_PADRAO;
+  set(RT_CSS+`<div class="tb"><button class="btn" onclick="navTermos()"><i class="ti ti-arrow-left"></i> Voltar</button></div>
+    <div class="pt" style="margin-top:6px">Texto do termo</div>
+    <div class="rt-bx" style="font-size:13px;color:var(--text-2);line-height:1.55">
+      Edite o texto abaixo. <b>## Título</b> cria um título e <b>- texto</b> cria um item de lista.<br>
+      Preenchem sozinhos: <b>{{nome}}</b> <b>{{plano}}</b> <b>{{valor}}</b> <b>{{inicio}}</b> <b>{{fim}}</b>.<br>
+      Tudo que estiver entre <b>[[ ]]</b> precisa ser trocado pela regra do estúdio. O botão Publicar só funciona quando não sobrar nenhum [[ ]].</div>
+    <textarea class="ct-ta" id="ct_txt" spellcheck="true"></textarea>
+    <div class="rt-ac">
+      <button class="btn" onclick="ctPrevEditor()"><i class="ti ti-eye"></i> Pré-visualizar</button>
+      <button class="btn" onclick="ctSalvarTexto(false)">Salvar rascunho</button>
+      <button class="btn btnb" onclick="ctSalvarTexto(true)"><i class="ti ti-check"></i> Salvar e publicar</button>
+    </div><div style="font-size:12px;color:var(--text-3);margin-top:10px">Cada salvamento cria uma versão nova. Os aceites antigos guardam o texto exato que a aluna viu.</div>`);
+  document.getElementById('ct_txt').value=txt;
+}
+function ctPrevEditor(){
+  const t=document.getElementById('ct_txt').value;
+  const ex=ctVars(t,{nome:'Maria Silva',plano:'Semestral 2x',valor:rtMoeda(380),inicio:'10/12/2026',fim:'10/06/2027'});
+  abrirModal(`<div class="mdt">Pré-visualização</div><div class="ct-box" style="white-space:normal">${ctHtml(ex).replace(/\[\[([^\]]*)\]\]/g,'<mark>[[$1]]</mark>')}</div><div class="mdf"><button class="btn" onclick="fecharModal()">Fechar</button></div>`);
+}
+async function ctSalvarTexto(publicar){
+  const t=document.getElementById('ct_txt').value.trim();
+  if(t.length<50){ alert('O texto está muito curto.'); return; }
+  if(publicar){
+    const m=t.match(/\[\[[^\]]*\]\]/g);
+    if(m&&m.length){ alert('Ainda há '+m.length+' trecho(s) para preencher entre [[ ]]:\n\n'+m.slice(0,4).join('\n')+(m.length>4?'\n…':'')); return; }
+    if(!confirm('Publicar este texto? As alunas passam a ver essa versão ao abrir o link.')) return;
+  }
+  try{
+    const v=(ctModelos.reduce((x,m)=>Math.max(x,m.versao||0),0))+1;
+    await rtApi('termos_modelo',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({versao:v,texto:t,publicado:!!publicar,criado_por:usuarioAtual?.nome||null})});
+    try{ await registrarLog(publicar?'publicou termo de aceite':'salvou rascunho do termo','termos_modelo','versão '+v); }catch(_){}
+    await navTermos();
+    alert(publicar?'Termo publicado (versão '+v+').':'Rascunho salvo (versão '+v+').');
+  }catch(e){ alert('Não foi possível salvar: '+e.message); }
 }
 
 
